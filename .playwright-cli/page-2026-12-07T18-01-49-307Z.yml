@@ -1,0 +1,769 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - navigation "Primary" [ref=e4]:
+      - link "Edsiel Ursal — back to top" [ref=e5] [cursor=pointer]:
+        - /url: "#top"
+        - generic [ref=e6]: Edsiel Ursal
+      - list [ref=e7]:
+        - listitem [ref=e8]:
+          - link "About" [ref=e9] [cursor=pointer]:
+            - /url: "#about"
+        - listitem [ref=e10]:
+          - link "Work" [ref=e11] [cursor=pointer]:
+            - /url: "#projects"
+        - listitem [ref=e12]:
+          - link "Journey" [ref=e13] [cursor=pointer]:
+            - /url: "#timeline"
+        - listitem [ref=e14]:
+          - link "Credentials" [ref=e15] [cursor=pointer]:
+            - /url: "#certs"
+        - listitem [ref=e16]:
+          - link "Guestbook" [ref=e17] [cursor=pointer]:
+            - /url: "#guestbook"
+        - listitem [ref=e18]:
+          - link "Contact" [ref=e19] [cursor=pointer]:
+            - /url: "#contact"
+      - generic [ref=e20]:
+        - button "Accent color" [ref=e22] [cursor=pointer]
+        - button "Turn sound effects on" [ref=e24] [cursor=pointer]
+        - button "Open command menu" [ref=e28] [cursor=pointer]:
+          - generic [ref=e31]: Ctrl K
+        - button "Toggle hand tracking" [ref=e32] [cursor=pointer]
+        - link "Let's talk" [ref=e35] [cursor=pointer]:
+          - /url: "#contact"
+  - banner [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]:
+          - link "Available for new projects" [ref=e40] [cursor=pointer]:
+            - /url: "#contact"
+          - button "Like this portfolio" [ref=e44] [cursor=pointer]:
+            - generic [ref=e48]: "1"
+        - generic [ref=e50]: CEBU CITY, PH · 2:01 AM · LATE-NIGHT GRINDS 🖥️
+      - generic [ref=e51]:
+        - generic [ref=e52]:
+          - generic [ref=e53]: welcome back! still Edsiel Ursal
+          - heading "I design & build digital products that Scale." [level=1] [ref=e56]:
+            - generic [ref=e57]: I design & build
+            - generic [ref=e59]: digital products
+            - generic [ref=e62]:
+              - text: that
+              - generic [ref=e63]:
+                - generic [ref=e65]: Scale.
+                - generic [ref=e66]: Scale.
+        - generic [ref=e68]:
+          - generic "hover me" [ref=e69]:
+            - generic [ref=e70]:
+              - img "Edsiel Ursal on duty" [ref=e71]
+              - img "Edsiel Ursal off duty" [ref=e72]
+              - generic [ref=e73]:
+                - generic [ref=e74]:
+                  - text: Edsiel Ursal
+                  - generic [ref=e75]: Full Stack Developer
+                - generic [ref=e76]: ON DUTY
+          - paragraph [aria-hidden]: hover me
+      - generic [ref=e77]:
+        - generic [ref=e78]:
+          - paragraph [ref=e79]: Full Stack Developer & Designer from the Philippines. I take web and mobile products from the first sketch to the shipped release, so nothing gets lost in the handoff.
+          - generic [ref=e80]:
+            - link "Read case study" [ref=e81] [cursor=pointer]:
+              - /url: case-study.php?p=reviewer-harness
+            - link "Visit live" [ref=e84] [cursor=pointer]:
+              - /url: https://reviewer-harness-landing.vercel.app/
+            - button "Copy email address edsielursal22@gmail.com" [ref=e87] [cursor=pointer]:
+              - generic [ref=e96]: edsielursal22@gmail.com
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - heading "04" [level=3] [ref=e99]
+            - paragraph [ref=e100]: Products shipped
+          - generic [ref=e101]:
+            - heading "5+" [level=3] [ref=e102]
+            - paragraph [ref=e103]: Years Exp
+          - generic [ref=e104]:
+            - heading "12+" [level=3] [ref=e105]
+            - paragraph [ref=e106]: Client Projects
+          - generic [ref=e107]:
+            - heading "15+" [level=3] [ref=e108]
+            - paragraph [ref=e109]: Personal Projects
+  - generic [ref=e111]:
+    - listitem [ref=e112]:
+      - generic [ref=e113]: Web applications
+      - generic [ref=e114]: ✦
+    - listitem [ref=e115]:
+      - generic [ref=e116]: Mobile apps
+      - generic [ref=e117]: ✦
+    - listitem [ref=e118]:
+      - generic [ref=e119]: Product design
+      - generic [ref=e120]: ✦
+    - listitem [ref=e121]:
+      - generic [ref=e122]: Design systems
+      - generic [ref=e123]: ✦
+    - listitem [ref=e124]:
+      - generic [ref=e125]: APIs & backends
+      - generic [ref=e126]: ✦
+    - listitem [ref=e127]:
+      - generic [ref=e128]: UI engineering
+      - generic [ref=e129]: ✦
+    - listitem [ref=e130]:
+      - generic [ref=e131]: Web applications
+      - generic [ref=e132]: ✦
+    - listitem [ref=e133]:
+      - generic [ref=e134]: Mobile apps
+      - generic [ref=e135]: ✦
+    - listitem [ref=e136]:
+      - generic [ref=e137]: Product design
+      - generic [ref=e138]: ✦
+    - listitem [ref=e139]:
+      - generic [ref=e140]: Design systems
+      - generic [ref=e141]: ✦
+    - listitem [ref=e142]:
+      - generic [ref=e143]: APIs & backends
+      - generic [ref=e144]: ✦
+    - listitem [ref=e145]:
+      - generic [ref=e146]: UI engineering
+      - generic [ref=e147]: ✦
+    - listitem [ref=e148]:
+      - generic [ref=e149]: Web applications
+      - generic [ref=e150]: ✦
+    - listitem [ref=e151]:
+      - generic [ref=e152]: Mobile apps
+      - generic [ref=e153]: ✦
+    - listitem [ref=e154]:
+      - generic [ref=e155]: Product design
+      - generic [ref=e156]: ✦
+    - listitem [ref=e157]:
+      - generic [ref=e158]: Design systems
+      - generic [ref=e159]: ✦
+    - listitem [ref=e160]:
+      - generic [ref=e161]: APIs & backends
+      - generic [ref=e162]: ✦
+    - listitem [ref=e163]:
+      - generic [ref=e164]: UI engineering
+      - generic [ref=e165]: ✦
+    - listitem [ref=e166]:
+      - generic [ref=e167]: Web applications
+      - generic [ref=e168]: ✦
+    - listitem [ref=e169]:
+      - generic [ref=e170]: Mobile apps
+      - generic [ref=e171]: ✦
+    - listitem [ref=e172]:
+      - generic [ref=e173]: Product design
+      - generic [ref=e174]: ✦
+    - listitem [ref=e175]:
+      - generic [ref=e176]: Design systems
+      - generic [ref=e177]: ✦
+    - listitem [ref=e178]:
+      - generic [ref=e179]: APIs & backends
+      - generic [ref=e180]: ✦
+    - listitem [ref=e181]:
+      - generic [ref=e182]: UI engineering
+      - generic [ref=e183]: ✦
+  - generic [ref=e185]:
+    - generic [ref=e186]:
+      - generic [ref=e187]:
+        - generic [ref=e188]:
+          - generic [ref=e189]: "01"
+          - generic [ref=e191]: About
+        - heading "One partner, from concept to shipped release." [level=2] [ref=e192]:
+          - text: One partner, from concept
+          - generic [ref=e193]: to shipped release.
+        - paragraph [ref=e194]: I move between product strategy, interface design, and the engineering that powers production apps. You get fewer handoffs and a product that holds together.
+      - list [ref=e195]:
+        - listitem [ref=e196]:
+          - link "GitHub" [ref=e197] [cursor=pointer]:
+            - /url: https://github.com/xcell321
+        - listitem [ref=e200]:
+          - link "LinkedIn" [ref=e201] [cursor=pointer]:
+            - /url: https://www.linkedin.com/in/edsiel-ursal-111b52438/
+        - listitem [ref=e204]:
+          - link "Facebook" [ref=e205] [cursor=pointer]:
+            - /url: https://www.facebook.com/profile.php?id=61582278170639
+    - generic [ref=e208]:
+      - generic [ref=e211]:
+        - heading "Web applications" [level=3] [ref=e217]
+        - paragraph [ref=e218]: Full stack products with PHP, MySQL, JS and Laravel. Fast, accessible, and built to be maintained.
+      - generic [ref=e221]:
+        - heading "Mobile apps" [level=3] [ref=e225]
+        - paragraph [ref=e226]: Cross-platform apps with Flutter and React Native that feel native and share logic with the web.
+      - generic [ref=e229]:
+        - heading "Product & UI design" [level=3] [ref=e237]
+        - paragraph [ref=e238]: Interfaces, design systems and brand assets, so the product looks as considered as it works.
+    - generic [ref=e239]:
+      - generic [ref=e240]:
+        - generic [ref=e241]:
+          - paragraph [ref=e242]: Skills
+          - paragraph [ref=e243]: Hover a word to see where I've used it. Click to pin.
+        - paragraph [ref=e244]: always a work in progress · updated Oct 2026
+      - generic [ref=e245]:
+        - generic [ref=e246]:
+          - heading [level=3] [ref=e247]:
+            - button "01 / Frontend 5" [expanded] [ref=e248] [cursor=pointer]:
+              - generic [ref=e249]:
+                - generic [ref=e250]: "01"
+                - generic [ref=e251]: /
+                - text: Frontend
+              - generic [aria-hidden] [ref=e252]: React / PHP / JavaScript / Tailwind CSS / CSS animations
+              - generic [ref=e253]: "5"
+          - region "Frontend skills" [ref=e258]:
+            - generic [ref=e259]:
+              - paragraph [ref=e260]: Interfaces that feel fast, stay accessible, and hold up as the product grows.
+              - generic [ref=e261]:
+                - button "React" [ref=e262] [cursor=pointer]
+                - text: /
+                - button "PHP" [ref=e263] [cursor=pointer]
+                - text: /
+                - button "JavaScript" [ref=e264] [cursor=pointer]:
+                  - text: JavaScript
+                  - generic [aria-hidden] [ref=e265]: ask me about this one
+                - text: /
+                - button "Tailwind CSS" [ref=e268] [cursor=pointer]
+                - text: /
+                - button "CSS animations" [ref=e269] [cursor=pointer]
+        - generic [ref=e270]:
+          - heading [level=3] [ref=e271]:
+            - button "02 / Backend 5" [ref=e272] [cursor=pointer]:
+              - generic [ref=e273]:
+                - generic [ref=e274]: "02"
+                - generic [ref=e275]: /
+                - text: Backend
+              - generic [aria-hidden] [ref=e276]: PHP / MySQL / Node.js / Firebase / Laravel
+              - generic [ref=e277]: "5"
+          - region "Backend skills":
+            - generic [ref=e282]:
+              - paragraph [ref=e283]: APIs, data models and services that stay boring in the best way.
+              - generic [ref=e284]:
+                - button "PHP" [ref=e285] [cursor=pointer]:
+                  - text: PHP
+                  - generic [aria-hidden] [ref=e286]: ask me about this one
+                - text: /
+                - button "MySQL" [ref=e289] [cursor=pointer]
+                - text: /
+                - button "Node.js" [ref=e290] [cursor=pointer]
+                - text: /
+                - button "Firebase" [ref=e291] [cursor=pointer]
+                - text: /
+                - button "Laravel" [ref=e292] [cursor=pointer]
+        - generic [ref=e293]:
+          - heading [level=3] [ref=e294]:
+            - button "03 / Mobile 2" [ref=e295] [cursor=pointer]:
+              - generic [ref=e296]:
+                - generic [ref=e297]: "03"
+                - generic [ref=e298]: /
+                - text: Mobile
+              - generic [aria-hidden] [ref=e299]: Flutter / React Native
+              - generic [ref=e300]: "2"
+          - region "Mobile skills":
+            - generic [ref=e305]:
+              - paragraph [ref=e306]: Cross-platform apps that feel native and share logic with the web.
+              - generic [ref=e307]:
+                - button "Flutter" [ref=e308] [cursor=pointer]:
+                  - text: Flutter
+                  - generic [aria-hidden] [ref=e309]: ask me about this one
+                - text: /
+                - button "React Native" [ref=e312] [cursor=pointer]
+        - generic [ref=e313]:
+          - heading [level=3] [ref=e314]:
+            - button "04 / Design 3" [ref=e315] [cursor=pointer]:
+              - generic [ref=e316]:
+                - generic [ref=e317]: "04"
+                - generic [ref=e318]: /
+                - text: Design
+              - generic [aria-hidden] [ref=e319]: Figma / Design systems / UX
+              - generic [ref=e320]: "3"
+          - region "Design skills":
+            - generic [ref=e325]:
+              - paragraph [ref=e326]: Interfaces, design systems and brand assets, considered end to end.
+              - generic [ref=e327]:
+                - button "Figma" [ref=e328] [cursor=pointer]:
+                  - text: Figma
+                  - generic [aria-hidden] [ref=e329]: ask me about this one
+                - text: /
+                - button "Design systems" [ref=e332] [cursor=pointer]
+                - text: /
+                - button "UX" [ref=e333] [cursor=pointer]
+        - generic [ref=e334]:
+          - heading [level=3] [ref=e335]:
+            - button "05 / Tooling 3" [ref=e336] [cursor=pointer]:
+              - generic [ref=e337]:
+                - generic [ref=e338]: "05"
+                - generic [ref=e339]: /
+                - text: Tooling
+              - generic [aria-hidden] [ref=e340]: Git & GitHub / XAMPP / AI integrations
+              - generic [ref=e341]: "3"
+          - region "Tooling skills":
+            - generic [ref=e346]:
+              - paragraph [ref=e347]: "The everyday setup: version control, local servers, and AI in the loop."
+              - generic [ref=e348]:
+                - button "Git & GitHub" [ref=e349] [cursor=pointer]
+                - text: /
+                - button "XAMPP" [ref=e350] [cursor=pointer]
+                - text: /
+                - button "AI integrations" [ref=e351] [cursor=pointer]:
+                  - text: AI integrations
+                  - generic [aria-hidden] [ref=e352]: ask me about this one
+    - generic [ref=e355]:
+      - generic [ref=e356]:
+        - generic [ref=e357]:
+          - generic [ref=e358]:
+            - paragraph [ref=e359]: Toolkit
+            - paragraph [ref=e360]: What I reach for daily. Go ahead, drag them.
+          - button [aria-hidden]: Tidy up
+        - list [ref=e362]:
+          - listitem [ref=e363]: Next.js
+          - listitem [ref=e364]: React
+          - listitem [ref=e365]: TypeScript
+          - listitem [ref=e366]: Node.js
+          - listitem [ref=e367]: Tailwind CSS
+          - listitem [ref=e368]: Laravel
+          - listitem [ref=e369]: Flutter
+          - listitem [ref=e370]: Firebase
+          - listitem [ref=e371]: MySQL
+          - listitem [ref=e372]: Python
+          - listitem [ref=e373]: Vercel
+          - listitem [ref=e374]: Figma
+      - generic [ref=e376]:
+        - generic [ref=e377]: ~/edsiel — zsh
+        - generic [ref=e383]:
+          - button "help" [ref=e384] [cursor=pointer]
+          - button "whoami" [ref=e385] [cursor=pointer]
+          - button "skills" [ref=e386] [cursor=pointer]
+          - button "projects" [ref=e387] [cursor=pointer]
+          - button "contact" [ref=e388] [cursor=pointer]
+          - button "status" [ref=e389] [cursor=pointer]
+          - button "sudo" [ref=e390] [cursor=pointer]
+          - button "clear" [ref=e391] [cursor=pointer]
+  - generic [ref=e393]:
+    - generic [ref=e394]:
+      - generic [ref=e395]:
+        - generic [ref=e396]: "02"
+        - generic [ref=e398]: Selected work
+      - generic [ref=e399]:
+        - generic [ref=e400]:
+          - heading "Things I've designed, built, and shipped." [level=2] [ref=e401]
+          - paragraph [ref=e402]: A handful of products taken from a blank file to production, end to end.
+        - generic [ref=e403]: 06 projects
+    - generic [ref=e404]:
+      - generic [ref=e405]:
+        - article [ref=e406]:
+          - generic [ref=e407]:
+            - generic [ref=e408]: "01"
+            - generic [ref=e410]: Open Source · Developer Tooling
+            - generic [ref=e411]: /
+            - generic [ref=e412]: "2026"
+          - heading "reviewer-harness" [level=3] [ref=e413]
+          - paragraph [ref=e414]: One harness for every AI coding agent — guardrail rules and skills synced to 8 runtimes.
+          - paragraph [ref=e415]: reviewer-harness is a zero-dependency Node.js CLI that writes anti-breakage rules, skills and prompts into each AI coding runtime's native format. One config syncs 15 skills and 6 rules to Claude Code, OpenCode, Gemini CLI, Cline and four more, with a secret scan that blocks the sync if a key leaks.
+          - list "Tech stack" [ref=e416]:
+            - listitem [ref=e417]: Node.js
+            - listitem [ref=e418]: JavaScript
+            - listitem [ref=e419]: CSS
+            - listitem [ref=e420]: Vercel
+          - generic [ref=e421]:
+            - link "Read case study" [ref=e422] [cursor=pointer]:
+              - /url: case-study.php?p=reviewer-harness
+            - link "Visit live" [ref=e425] [cursor=pointer]:
+              - /url: https://reviewer-harness-landing.vercel.app/
+        - article [ref=e428]:
+          - generic [ref=e429]:
+            - generic [ref=e430]: "02"
+            - generic [ref=e432]: Developer · Full Stack
+            - generic [ref=e433]: /
+            - generic [ref=e434]: "2026"
+          - heading "Remotee" [level=3] [ref=e435]
+          - paragraph [ref=e436]: One remote. Every device. Control it all from your browser.
+          - paragraph [ref=e437]: Remotee consolidates control of the devices you use every day into a single browser-based remote. Setup, pairing, and command dispatch share one surface, backed by a PHP, MySQL, CSS, and JavaScript stack designed to stay fast, secure, and easy to maintain.
+          - list "Tech stack" [ref=e438]:
+            - listitem [ref=e439]: PHP
+            - listitem [ref=e440]: MySQL
+            - listitem [ref=e441]: CSS
+            - listitem [ref=e442]: JavaScript
+          - generic [ref=e443]:
+            - link "Read case study" [ref=e444] [cursor=pointer]:
+              - /url: case-study.php?p=remotee
+            - link "Visit live" [ref=e447] [cursor=pointer]:
+              - /url: https://remotee.infinityfreeapp.com/
+        - article [ref=e450]:
+          - generic [ref=e451]:
+            - generic [ref=e452]: "03"
+            - generic [ref=e454]: Developer · Full Stack
+            - generic [ref=e455]: /
+            - generic [ref=e456]: "2026"
+          - heading "Community Pantry" [level=3] [ref=e457]
+          - paragraph [ref=e458]: Good food, rescued and shared across Bogo City.
+          - paragraph [ref=e459]: Community Pantry connects neighbors, donors, and volunteers across Bogo City so surplus food gets claimed before it spoils. Residents can post donations, reserve available food, and volunteer deliveries from one live dashboard, with monthly donation and food-rescue totals shown up front.
+          - list "Tech stack" [ref=e460]:
+            - listitem [ref=e461]: React
+            - listitem [ref=e462]: Tailwind CSS
+            - listitem [ref=e463]: Supabase
+          - generic [ref=e464]:
+            - link "Read case study" [ref=e465] [cursor=pointer]:
+              - /url: case-study.php?p=community-pantry
+            - link "Visit live" [ref=e468] [cursor=pointer]:
+              - /url: https://pantry-bogo.vercel.app/login
+        - article [ref=e471]:
+          - generic [ref=e472]:
+            - generic [ref=e473]: "04"
+            - generic [ref=e475]: Freelance · Web App
+            - generic [ref=e476]: /
+            - generic [ref=e477]: "2025"
+          - heading "Project Beta" [level=3] [ref=e478]
+          - paragraph [ref=e479]: Dugang/edit via Admin > Projects.
+          - list "Tech stack" [ref=e480]:
+            - listitem [ref=e481]: PHP
+            - listitem [ref=e482]: JavaScript
+            - listitem [ref=e483]: CSS
+          - generic [ref=e484]:
+            - link "Read case study" [ref=e485] [cursor=pointer]:
+              - /url: case-study.php?p=project-beta
+            - link "Visit live" [ref=e488] [cursor=pointer]:
+              - /url: "#"
+        - article [ref=e491]:
+          - generic [ref=e492]:
+            - generic [ref=e493]: "05"
+            - generic [ref=e495]: Personal · UI/UX
+            - generic [ref=e496]: /
+            - generic [ref=e497]: "2025"
+          - heading "Project Gamma" [level=3] [ref=e498]
+          - paragraph [ref=e499]: Tanan text imoha ra.
+          - list "Tech stack" [ref=e500]:
+            - listitem [ref=e501]: Figma
+            - listitem [ref=e502]: PHP
+            - listitem [ref=e503]: MySQL
+          - generic [ref=e504]:
+            - link "Read case study" [ref=e505] [cursor=pointer]:
+              - /url: case-study.php?p=project-gamma
+            - link "Visit live" [ref=e508] [cursor=pointer]:
+              - /url: "#"
+        - article [ref=e511]:
+          - generic [ref=e512]:
+            - generic [ref=e513]: "06"
+            - generic [ref=e515]: Client Work · Website
+            - generic [ref=e516]: /
+            - generic [ref=e517]: "2024"
+          - heading "Project Delta" [level=3] [ref=e518]
+          - paragraph [ref=e519]: Showcase para sa client work.
+          - list "Tech stack" [ref=e520]:
+            - listitem [ref=e521]: PHP
+            - listitem [ref=e522]: Bootstrap
+            - listitem [ref=e523]: MySQL
+          - generic [ref=e524]:
+            - link "Read case study" [ref=e525] [cursor=pointer]:
+              - /url: case-study.php?p=project-delta
+            - link "Visit live" [ref=e528] [cursor=pointer]:
+              - /url: "#"
+      - generic [ref=e533]:
+        - generic [ref=e534]:
+          - generic [ref=e535]:
+            - generic [ref=e536]: reviewer-harness.edsiel.dev
+            - generic [ref=e539]:
+              - generic [ref=e540]:
+                - img "reviewer-harness — full page preview"
+              - generic [ref=e541]:
+                - img "Remotee — full page preview"
+              - generic [ref=e542]:
+                - img "Community Pantry — full page preview"
+              - generic [ref=e544]:
+                - generic [ref=e545]: Project Beta
+                - heading "Project Beta" [level=4] [ref=e552]
+              - generic [ref=e567]:
+                - generic [ref=e568]: Project Gamma
+                - heading "Project Gamma" [level=4] [ref=e576]
+              - generic [ref=e591]:
+                - generic [ref=e592]: Project Delta
+                - heading "Project Delta" [level=4] [ref=e600]
+          - generic [ref=e614]:
+            - img "reviewer-harness — mobile screenshot" [ref=e616]
+            - img "Remotee — mobile screenshot" [ref=e618]
+            - img "Community Pantry — mobile screenshot" [ref=e620]
+        - generic [ref=e632]:
+          - button "Show reviewer-harness" [ref=e633] [cursor=pointer]:
+            - generic [ref=e636]: 01reviewer-harness
+          - button "Show Remotee" [ref=e637] [cursor=pointer]:
+            - generic [ref=e639]: 02Remotee
+          - button "Show Community Pantry" [ref=e640] [cursor=pointer]:
+            - generic [ref=e642]: 03Community Pantry
+          - button "Show Project Beta" [ref=e643] [cursor=pointer]:
+            - generic [ref=e645]: 04Project Beta
+          - button "Show Project Gamma" [ref=e646] [cursor=pointer]:
+            - generic [ref=e648]: 05Project Gamma
+          - button "Show Project Delta" [ref=e649] [cursor=pointer]:
+            - generic [ref=e651]: 06Project Delta
+        - paragraph [ref=e652]: Auto-scrolling the live page · hover to pause
+  - region "Journey" [ref=e653]:
+    - generic [ref=e655]:
+      - generic [ref=e656]:
+        - generic [ref=e657]:
+          - generic [ref=e658]:
+            - generic [ref=e659]: "03"
+            - generic [ref=e661]: Journey
+          - heading "Five years of steady progress." [level=2] [ref=e662]
+          - paragraph [ref=e663]: From first HTML page to shipping full stack products, a short history of how I got here.
+        - generic [aria-hidden] [ref=e664]:
+          - paragraph [ref=e665]: You are reading
+          - generic [ref=e666]: Present
+      - list [ref=e678]:
+        - listitem [ref=e679]:
+          - generic [ref=e680]: Present
+          - generic [ref=e682]:
+            - heading "Building the future" [level=3] [ref=e683]
+            - paragraph [ref=e684]: Continuously learning and evolving. Focused on creating exceptional digital experiences and helping businesses reach their goals through technology.
+            - list "Focus" [ref=e685]:
+              - listitem [ref=e686]: AI
+              - listitem [ref=e687]: Security
+              - listitem [ref=e688]: Product
+        - listitem [ref=e689]:
+          - generic [ref=e690]: "2024"
+          - generic [ref=e691]:
+            - heading "Full stack expertise" [level=3] [ref=e692]
+            - paragraph [ref=e693]: Became proficient in full stack development, mobile apps with React Native, and UI/UX design. Took on more complex and challenging projects.
+            - list "Focus" [ref=e694]:
+              - listitem [ref=e695]: Full Stack
+              - listitem [ref=e696]: React Native
+              - listitem [ref=e697]: UI/UX
+        - listitem [ref=e698]:
+          - generic [ref=e699]: "2023"
+          - generic [ref=e700]:
+            - heading "Professional growth" [level=3] [ref=e701]
+            - paragraph [ref=e702]: Joined a development team, contributed to large-scale applications, and sharpened my skills in TypeScript, databases, and cloud services.
+            - list "Focus" [ref=e703]:
+              - listitem [ref=e704]: TypeScript
+              - listitem [ref=e705]: Databases
+              - listitem [ref=e706]: Cloud
+        - listitem [ref=e707]:
+          - generic [ref=e708]: "2022"
+          - generic [ref=e709]:
+            - heading "Expanded my skills" [level=3] [ref=e710]
+            - paragraph [ref=e711]: Learned React, Next.js, and backend development with Node.js. Started freelancing and delivered solutions for small businesses and startups.
+            - list "Focus" [ref=e712]:
+              - listitem [ref=e713]: React
+              - listitem [ref=e714]: Next.js
+              - listitem [ref=e715]: Node.js
+        - listitem [ref=e716]:
+          - generic [ref=e717]: "2021"
+          - generic [ref=e718]:
+            - heading "Started my journey" [level=3] [ref=e719]
+            - paragraph [ref=e720]: Began learning web development with HTML, CSS, and JavaScript. Built my first projects and found my passion for creating digital experiences.
+            - list "Focus" [ref=e721]:
+              - listitem [ref=e722]: HTML
+              - listitem [ref=e723]: CSS
+              - listitem [ref=e724]: JavaScript
+  - generic [ref=e726]:
+    - generic [ref=e727]:
+      - generic [ref=e728]: "04"
+      - generic [ref=e730]: Credentials
+    - heading "Always learning, always verified." [level=2] [ref=e731]:
+      - text: Always learning,
+      - generic [ref=e732]: always verified.
+    - paragraph [ref=e733]: Certifications across security, AI, and data that keep my fundamentals sharp. Each one links to its Credly record.
+    - generic [ref=e734]:
+      - article [ref=e735]:
+        - generic [ref=e741]:
+          - generic [ref=e742]: Credly · 2026
+          - heading "Credly Verified Badge" [level=3] [ref=e743]
+          - link "Verify on Credly" [ref=e744] [cursor=pointer]:
+            - /url: https://www.credly.com/badges/f205f136-42c3-4dc8-94f6-979adb4d94c7/public_url
+      - article [ref=e747]:
+        - generic [ref=e753]:
+          - generic [ref=e754]: IBM SkillsBuild · Feb 2026
+          - heading "Sample Certificate 2" [level=3] [ref=e755]
+          - link "Verify on Credly" [ref=e756] [cursor=pointer]:
+            - /url: "#"
+      - article [ref=e759]:
+        - generic [ref=e765]:
+          - generic [ref=e766]: Cisco × IBM · Feb 2026
+          - heading "Sample Certificate 3" [level=3] [ref=e767]
+          - link "Verify on Credly" [ref=e768] [cursor=pointer]:
+            - /url: "#"
+      - article [ref=e771]:
+        - generic [ref=e777]:
+          - generic [ref=e778]: Cisco Networking · Jan 2026
+          - heading "Sample Certificate 4" [level=3] [ref=e779]
+          - link "Verify on Credly" [ref=e780] [cursor=pointer]:
+            - /url: "#"
+  - region "Guestbook" [ref=e783]:
+    - generic [ref=e784]:
+      - generic [ref=e785]:
+        - generic [ref=e786]:
+          - generic [ref=e787]: "05"
+          - generic [ref=e789]: Guestbook
+        - generic [ref=e790]:
+          - generic [ref=e791]:
+            - heading "Leave your mark on the wall." [level=2] [ref=e792]
+            - paragraph [ref=e793]: Stopped by? Pin a note for me and every other visitor. It shows up live for everyone on the page.
+          - button "Like this portfolio" [ref=e795] [cursor=pointer]:
+            - generic [ref=e799]: "1"
+      - generic [ref=e801]:
+        - form "Leave a note on the wall" [ref=e802]:
+          - generic [ref=e803]: Leave a note
+          - textbox "Leave a note" [ref=e804]:
+            - /placeholder: Say hi, share feedback, or drop a kind word…
+          - generic [ref=e805]: 0/160
+          - generic [ref=e806]:
+            - textbox "Your name (optional)" [ref=e807]
+            - radiogroup "Note color" [ref=e808]:
+              - radio "Lime" [checked] [ref=e809] [cursor=pointer]
+              - radio "Sky" [ref=e810] [cursor=pointer]
+              - radio "Pink" [ref=e811] [cursor=pointer]
+              - radio "Peach" [ref=e812] [cursor=pointer]
+              - radio "Violet" [ref=e813] [cursor=pointer]
+          - button "Pin it to the wall" [disabled] [ref=e814]
+          - paragraph [ref=e815]: Be kind. Notes are public and may be removed.
+        - list "Notes from visitors" [ref=e817]:
+          - listitem [ref=e818]:
+            - paragraph [ref=e820]: hi baby
+            - generic [ref=e821]:
+              - generic [ref=e822]: — eds
+              - time [ref=e823]: 29d ago
+  - region "Contact" [ref=e824]:
+    - generic [ref=e826]:
+      - generic [ref=e827]:
+        - generic [ref=e828]:
+          - generic [ref=e829]: "06"
+          - generic [ref=e831]: Contact
+        - heading "Let's build something together." [level=2] [ref=e832]
+        - paragraph [ref=e833]: Have a product in mind, or just want to compare notes? Send the details and I'll reply within one business day with a clear next step.
+        - paragraph [ref=e834]:
+          - generic [ref=e836]: Available for new work
+          - generic [aria-hidden] [ref=e837]: ·
+          - generic [ref=e838]:
+            - generic [ref=e839]: 2:01 AM
+            - generic [ref=e840]: in Cebu City, building things
+        - list [ref=e845]:
+          - listitem [ref=e846]:
+            - link "Email edsielursal22@gmail.com" [ref=e847] [cursor=pointer]:
+              - /url: mailto:edsielursal22@gmail.com
+              - generic [ref=e851]:
+                - generic [ref=e852]: Email
+                - generic [ref=e853]: edsielursal22@gmail.com
+            - button "Copy email" [ref=e854] [cursor=pointer]
+          - listitem [ref=e859]:
+            - link "Phone +63 900 000 0000" [ref=e860] [cursor=pointer]:
+              - /url: tel:+639000000000
+              - generic [ref=e863]:
+                - generic [ref=e864]: Phone
+                - generic [ref=e865]: +63 900 000 0000
+            - button "Copy phone" [ref=e866] [cursor=pointer]
+          - listitem [ref=e871]:
+            - generic [ref=e876]:
+              - generic [ref=e877]: Based in
+              - generic [ref=e878]: Cebu City, PH · Remote friendly
+      - generic [ref=e880]:
+        - paragraph [ref=e881]: Tell me a little about your project. Every message gets a personal reply.
+        - generic [ref=e882]:
+          - generic [ref=e883]:
+            - generic [ref=e884]: Name
+            - textbox "Name" [ref=e885]:
+              - /placeholder: Alex Rivera
+          - generic [ref=e886]:
+            - generic [ref=e887]: Email
+            - textbox "Email" [ref=e888]:
+              - /placeholder: alex@studio.co
+        - generic [ref=e889]:
+          - generic [ref=e890]: Company or product(optional)
+          - textbox "Company or product(optional)" [ref=e891]:
+            - /placeholder: Studio North
+        - group "I need help with(pick any)" [ref=e892]:
+          - generic [ref=e894]:
+            - button "Web app" [ref=e895] [cursor=pointer]
+            - button "Mobile app" [ref=e897] [cursor=pointer]
+            - button "UI/UX design" [ref=e899] [cursor=pointer]
+            - button "Landing page" [ref=e901] [cursor=pointer]
+            - button "Something else" [ref=e903] [cursor=pointer]
+        - generic [ref=e905]:
+          - paragraph [ref=e906]: Budget(optional)
+          - radiogroup "Budget(optional)" [ref=e907]:
+            - radio "< $1k" [ref=e908] [cursor=pointer]
+            - radio "$1k – 5k" [ref=e910] [cursor=pointer]
+            - radio "$5k – 10k" [ref=e912] [cursor=pointer]
+            - radio "$10k+" [ref=e914] [cursor=pointer]
+            - radio "Not sure yet" [ref=e916] [cursor=pointer]
+        - generic [ref=e918]:
+          - generic [ref=e919]: What are you looking to build?
+          - textbox "What are you looking to build?" [ref=e920]:
+            - /placeholder: Goals, timeline, anything useful.
+        - button "Send inquiry" [ref=e921] [cursor=pointer]
+        - paragraph [ref=e924]: This opens your mail app. Nothing is stored on this site.
+  - generic "Reaction bar":
+    - generic:
+      - button "Send a reaction":
+        - img "🎉"
+        - generic: React
+  - status:
+    - generic: 2 people here
+  - contentinfo [ref=e925]:
+    - generic [ref=e926]:
+      - generic [ref=e927]:
+        - generic [ref=e928]:
+          - paragraph [ref=e929]: Edsiel Ursal
+          - paragraph [ref=e930]: From first ideas to finished products, I build web and mobile experiences with care in Cebu City, PH.
+          - link "edsielursal22@gmail.com" [ref=e931] [cursor=pointer]:
+            - /url: mailto:edsielursal22@gmail.com
+        - navigation "Navigate" [ref=e932]:
+          - heading "Navigate" [level=2] [ref=e933]
+          - list [ref=e934]:
+            - listitem [ref=e935]:
+              - link "About" [ref=e936] [cursor=pointer]:
+                - /url: "#about"
+            - listitem [ref=e937]:
+              - link "Work" [ref=e938] [cursor=pointer]:
+                - /url: "#projects"
+            - listitem [ref=e939]:
+              - link "Journey" [ref=e940] [cursor=pointer]:
+                - /url: "#timeline"
+            - listitem [ref=e941]:
+              - link "Credentials" [ref=e942] [cursor=pointer]:
+                - /url: "#certs"
+            - listitem [ref=e943]:
+              - link "Guestbook" [ref=e944] [cursor=pointer]:
+                - /url: "#guestbook"
+            - listitem [ref=e945]:
+              - link "Contact" [ref=e946] [cursor=pointer]:
+                - /url: "#contact"
+        - generic [ref=e947]:
+          - heading "Elsewhere" [level=2] [ref=e948]
+          - list [ref=e949]:
+            - listitem [ref=e950]:
+              - link "GitHub" [ref=e951] [cursor=pointer]:
+                - /url: https://github.com/xcell321
+            - listitem [ref=e954]:
+              - link "LinkedIn" [ref=e955] [cursor=pointer]:
+                - /url: https://www.linkedin.com/in/edsiel-ursal-111b52438/
+            - listitem [ref=e958]:
+              - link "Facebook" [ref=e959] [cursor=pointer]:
+                - /url: https://www.facebook.com/profile.php?id=61582278170639
+      - generic "EDSIEL URSAL" [ref=e962]:
+        - generic [ref=e963]: E
+        - generic [ref=e964]: D
+        - generic [ref=e965]: S
+        - generic [ref=e966]: I
+        - generic [ref=e967]: E
+        - generic [ref=e968]: L
+        - generic [ref=e970]: U
+        - generic [ref=e971]: R
+        - generic [ref=e972]: S
+        - generic [ref=e973]: A
+        - generic [ref=e974]: L
+      - paragraph [ref=e975]: Go on, give the letters a nudge.
+      - generic [ref=e976]:
+        - generic [ref=e977]: © 2026 Edsiel Ursal. All rights reserved.
+        - generic [ref=e978]:
+          - button "Like this portfolio" [ref=e979] [cursor=pointer]
+          - link "Back to top" [ref=e983] [cursor=pointer]:
+            - /url: "#top"
+  - generic [ref=e986]:
+    - generic [ref=e987]:
+      - textbox:
+        - /placeholder: Ask me anything...
+      - button "Toggle AI chat" [ref=e988] [cursor=pointer]
+    - dialog "AI chat":
+      - generic:
+        - generic:
+          - generic:
+            - heading "Edsiel's AI Assistant" [level=3]
+            - paragraph: Ask anything...
+      - generic:
+        - generic:
+          - textbox "Ask me anything about Edsiel..."
+          - button "Send message" [disabled]
+        - paragraph: AI responses may not always be accurate
+  - status
