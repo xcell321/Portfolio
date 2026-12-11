@@ -1914,13 +1914,23 @@ function popSticker(ev){
     }catch(e){}
   }
   function open(btn){
-    const paper=btn.querySelector('.cert-paper');
+    const media=btn.querySelector('.cert-paper, img');
     preview.innerHTML='';
-    if(paper)preview.appendChild(paper.cloneNode(true));
+    if(media){
+      const clone=media.cloneNode(true);
+      if(clone.tagName==='IMG'){
+        clone.style.position='absolute';clone.style.inset='0';
+        clone.style.width='100%';clone.style.height='100%';
+        clone.style.objectFit='contain';
+      }
+      preview.appendChild(clone);
+    }
     title.textContent=btn.dataset.certTitle||'';
     org.textContent=btn.dataset.certOrg||'';
     date.textContent=btn.dataset.certDate||'';
-    link.href=btn.dataset.certUrl||'#';
+    const verifyUrl=btn.dataset.certUrl||'';
+    link.href=verifyUrl||'#';
+    link.style.display=verifyUrl?'':'none';
     modal.classList.add('open');
     modal.setAttribute('aria-hidden','false');
     lock(true);

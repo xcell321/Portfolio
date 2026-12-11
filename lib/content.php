@@ -34,7 +34,7 @@ function get_timeline(?PDO $pdo): array {
 
 function get_certs(?PDO $pdo): array {
   $fb = [
-    ['title'=>'Credly Verified Badge','org'=>'Credly','date'=>'2026','verify_url'=>'https://www.credly.com/badges/f205f136-42c3-4dc8-94f6-979adb4d94c7/public_url','icon'=>'award'],
+    ['title'=>'Networking Basics','org'=>'Cisco Networking Academy','date'=>'Dec 2026','verify_url'=>'https://www.credly.com/badges/e6e8db69-3c4c-4ac8-a24c-b4ac87b1e005/public_url','image'=>'assets/certs/networking-basics-certificate.png','icon'=>'award'],
     ['title'=>'Sample Certificate 2','org'=>'IBM SkillsBuild','date'=>'Feb 2026','verify_url'=>'#','icon'=>'bot'],
     ['title'=>'Sample Certificate 3','org'=>'Cisco × IBM','date'=>'Feb 2026','verify_url'=>'#','icon'=>'brain'],
     ['title'=>'Sample Certificate 4','org'=>'Cisco Networking','date'=>'Jan 2026','verify_url'=>'#','icon'=>'chart'],
