@@ -7,7 +7,7 @@ return [
   'tagline'    => 'I design & build digital products that scale.',
   'location'   => 'Cebu City, PH',
   'email'      => 'edsielursal22@gmail.com',
-  'phone'      => '+63 900 000 0000',
+  'phone'      => '09128966480',
 
   'social.github'   => 'https://github.com/xcell321',
   'social.linkedin' => 'https://www.linkedin.com/in/edsiel-ursal-111b52438/',
@@ -165,8 +165,7 @@ return [
 
   'stats' => [
     ['num' => '04', 'label' => 'Products shipped'],
-    ['num' => '5+', 'label' => 'Years Exp'],
-    ['num' => '12+', 'label' => 'Client Projects'],
+    ['num' => '2+', 'label' => 'Years Exp'],
     ['num' => '15+', 'label' => 'Personal Projects'],
   ],
   'services' => ['Web applications','Mobile apps','Product design','Design systems','APIs & backends','UI engineering'],
