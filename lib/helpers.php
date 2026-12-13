@@ -17,12 +17,16 @@ function e($v): string {
   return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 }
 
+/** True when the request is HTTPS (directly or via a TLS-terminating proxy). */
+function is_https(): bool {
+  return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+      || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+}
+
 /** Start the session once, before any output, with a safe cookie. */
 function csrf_start(): void {
   if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && !headers_sent()) {
-    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-          || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => $https]);
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => is_https()]);
     session_start();
   }
 }
@@ -62,14 +66,10 @@ function same_origin_post(): bool {
 }
 
 /**
- * File-based rate limit. Returns true while under $max hits per $window seconds.
- * Keyed by bucket + client IP and guarded with flock for concurrent requests.
+ * Shared sliding-window counter for one file. Returns true while under
+ * $max hits per $window seconds; guarded with flock for concurrent requests.
  */
-function rate_limit(string $bucket, int $max, int $window): bool {
-  $dir = sys_get_temp_dir() . '/portfolio_rate';
-  if (!is_dir($dir)) @mkdir($dir, 0700, true);
-  $file = $dir . '/' . preg_replace('/[^a-z0-9_]/i', '', $bucket) . '_'
-        . hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')) . '.json';
+function _rate_hit(string $file, int $max, int $window): bool {
   $fh = @fopen($file, 'c+');
   if (!$fh) return true;
   @flock($fh, LOCK_EX);
@@ -87,6 +87,78 @@ function rate_limit(string $bucket, int $max, int $window): bool {
   @flock($fh, LOCK_UN);
   fclose($fh);
   return $ok;
+}
+
+/**
+ * File-based rate limit. Returns true while under $max hits per $window seconds.
+ * Keyed by bucket + client IP.
+ */
+function rate_limit(string $bucket, int $max, int $window): bool {
+  $dir = sys_get_temp_dir() . '/portfolio_rate';
+  if (!is_dir($dir)) @mkdir($dir, 0700, true);
+  $file = $dir . '/' . preg_replace('/[^a-z0-9_]/i', '', $bucket) . '_'
+        . hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')) . '.json';
+  return _rate_hit($file, $max, $window);
+}
+
+/**
+ * Global (not per-IP) cap for a shared budget, e.g. a paid AI API.
+ * Stops one client from draining the whole allowance.
+ */
+function global_rate_limit(string $bucket, int $max, int $window): bool {
+  $dir = sys_get_temp_dir() . '/portfolio_rate';
+  if (!is_dir($dir)) @mkdir($dir, 0700, true);
+  $file = $dir . '/global_' . preg_replace('/[^a-z0-9_]/i', '', $bucket) . '.json';
+  return _rate_hit($file, $max, $window);
+}
+
+/**
+ * Append a security event (timestamp + IP, never secrets) to a private log file.
+ */
+function security_log(string $event, array $ctx = []): void {
+  $dir = sys_get_temp_dir() . '/portfolio_logs';
+  if (!is_dir($dir)) @mkdir($dir, 0700, true);
+  $file = $dir . '/security.log';
+  if (!is_file($file)) { @touch($file); @chmod($file, 0600); }
+  $line = json_encode([
+    'ts'    => date('c'),
+    'event' => $event,
+    'ip'    => (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'),
+    'ctx'   => $ctx,
+  ], JSON_UNESCAPED_SLASHES);
+  @error_log($line . "\n", 3, $file);
+}
+
+/** Server-side secret for signing cookies: APP_SECRET, else a persisted random key. */
+function app_secret(): string {
+  static $s = null;
+  if ($s !== null) return $s;
+  $env = getenv('APP_SECRET');
+  if (is_string($env) && $env !== '') return $s = $env;
+  $file = sys_get_temp_dir() . '/portfolio_app_secret';
+  if (is_file($file)) {
+    $v = trim((string)@file_get_contents($file));
+    if (strlen($v) >= 32) return $s = $v;
+  }
+  $v = bin2hex(random_bytes(32));
+  @file_put_contents($file, $v, LOCK_EX);
+  @chmod($file, 0600);
+  return $s = $v;
+}
+
+/** Sign a value as "value.hmac". */
+function sign_value(string $value): string {
+  return $value . '.' . hash_hmac('sha256', $value, app_secret());
+}
+
+/** Verify a signed value; returns the value, or null when missing/tampered. */
+function verify_signed(string $signed): ?string {
+  $pos = strrpos($signed, '.');
+  if ($pos === false) return null;
+  $value = substr($signed, 0, $pos);
+  $mac   = substr($signed, $pos + 1);
+  if ($value === '' || $mac === '') return null;
+  return hash_equals(hash_hmac('sha256', $value, app_secret()), $mac) ? $value : null;
 }
 
 /** External link attrs — always open in a new tab. */

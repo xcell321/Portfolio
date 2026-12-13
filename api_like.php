@@ -10,6 +10,7 @@ $pdo = db_connect();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method !== 'GET' && !same_origin_post()) {
+  security_log('csrf_fail', ['api' => 'like']);
   http_response_code(403);
   echo json_encode(['ok' => false]);
   exit;

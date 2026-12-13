@@ -77,16 +77,34 @@ function bump_likes(?PDO $pdo): int {
   return $r['total'];
 }
 
-function like_voter_hash(): string {
-  $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-  // Only trust X-Forwarded-For when the direct peer is a known proxy.
-  $trusted = ['127.0.0.1', '::1'];
-  if (in_array($ip, $trusted, true) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-    // with a proxy chain, take the first IP
-    $ip = trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
+/**
+ * Server-issued, signed like identity. Replaces the spoofable IP+UA hash:
+ * the browser gets a random id in a signed, HttpOnly cookie, and the vote
+ * is keyed to that id — not to headers the client can rotate per request.
+ */
+function like_identity(): string {
+  $signed = (string)($_COOKIE['like_id'] ?? '');
+  if ($signed !== '') {
+    $id = verify_signed($signed);
+    if ($id !== null && preg_match('/^[a-f0-9]{32}$/', $id)) return $id;
   }
-  $ua = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 200);
-  return hash('sha256', $ip . '|' . $ua);
+  $id    = bin2hex(random_bytes(16));
+  $fresh = sign_value($id);
+  if (!headers_sent() && PHP_SAPI !== 'cli') {
+    setcookie('like_id', $fresh, [
+      'expires'  => time() + 365*24*3600,
+      'path'     => '/',
+      'secure'   => is_https(),
+      'httponly' => true,
+      'samesite' => 'Lax',
+    ]);
+  }
+  $_COOKIE['like_id'] = $fresh;
+  return $id;
+}
+
+function like_voter_hash(): string {
+  return hash('sha256', 'like|' . like_identity());
 }
 
 function ensure_like_tables(?PDO $pdo): void {
@@ -119,13 +137,25 @@ function has_liked(?PDO $pdo): bool {
 
 function set_like_cookie(): void {
   if (headers_sent() || PHP_SAPI === 'cli') return;
-  setcookie('liked_portfolio', '1', time() + 365*24*3600, '/');
+  setcookie('liked_portfolio', '1', [
+    'expires'  => time() + 365*24*3600,
+    'path'     => '/',
+    'secure'   => is_https(),
+    'httponly' => true,
+    'samesite' => 'Lax',
+  ]);
   $_COOKIE['liked_portfolio'] = '1';
 }
 
 function clear_like_cookie(): void {
   if (!headers_sent() && PHP_SAPI !== 'cli') {
-    setcookie('liked_portfolio', '', time() - 3600, '/');
+    setcookie('liked_portfolio', '', [
+      'expires'  => time() - 3600,
+      'path'     => '/',
+      'secure'   => is_https(),
+      'httponly' => true,
+      'samesite' => 'Lax',
+    ]);
   }
   unset($_COOKIE['liked_portfolio']);
 }

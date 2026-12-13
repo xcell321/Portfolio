@@ -12,3 +12,24 @@
     Require all denied
   </If>
 </IfModule>
+
+# Force HTTPS (honours TLS-terminating proxies via X-Forwarded-Proto).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# Security headers on every response.
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.simpleicons.org https://cdn.jsdelivr.net; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+  # HSTS is host-wide; skip local dev hosts so they are not pinned to HTTPS.
+  <If "%{HTTP_HOST} !~ m#^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$#i">
+    Header always set Strict-Transport-Security "max-age=31536000"
+  </If>
+</IfModule>

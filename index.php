@@ -16,9 +16,15 @@ $certs    = get_certs($pdo);
 $msg_ok = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['contact'])) {
   if (!csrf_ok()) {
+    security_log('csrf_fail', ['form' => 'contact']);
     http_response_code(403);
     $msg_ok = token('contact.err');
   } elseif (($_SESSION['last_contact'] ?? 0) > time() - 30) {
+    security_log('rate_limit', ['bucket' => 'contact_session']);
+    http_response_code(429);
+    $msg_ok = token('contact.err');
+  } elseif (!rate_limit('contact', 10, 3600)) {
+    security_log('rate_limit', ['bucket' => 'contact']);
     http_response_code(429);
     $msg_ok = token('contact.err');
   } else {
@@ -41,8 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['contact'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gbook'])) {
-  if (!csrf_ok()) { http_response_code(403); exit('Forbidden'); }
-  if (($_SESSION['last_gbook'] ?? 0) > time() - 30) { http_response_code(429); exit('Too many requests'); }
+  if (!csrf_ok()) { security_log('csrf_fail', ['form' => 'gbook']); http_response_code(403); exit('Forbidden'); }
+  if (($_SESSION['last_gbook'] ?? 0) > time() - 30) { security_log('rate_limit', ['bucket' => 'gbook_session']); http_response_code(429); exit('Too many requests'); }
+  if (!rate_limit('gbook', 10, 600)) { security_log('rate_limit', ['bucket' => 'gbook']); http_response_code(429); exit('Too many requests'); }
   $gname = mb_substr(trim($_POST['gname'] ?? ''), 0, (int)token('guest.max_name'));
   $gmsg  = mb_substr(trim($_POST['gmsg'] ?? ''), 0, (int)token('guest.max_note'));
   // Papers are a closed set: anything outside the palette lands on the first one.
