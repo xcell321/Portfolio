@@ -12,11 +12,19 @@ function fallback_projects(): array {
 }
 
 function get_projects(?PDO $pdo): array {
-  if (!$pdo) return fallback_projects();
-  try {
-    $rows = $pdo->query("SELECT * FROM projects ORDER BY sort_order ASC, id ASC")->fetchAll();
-    return $rows ?: fallback_projects();
-  } catch (Exception $ex) { return fallback_projects(); }
+  if (!$pdo) $rows = fallback_projects();
+  else {
+    try { $rows = $pdo->query("SELECT * FROM projects ORDER BY sort_order ASC, id ASC")->fetchAll(); }
+    catch (Exception $ex) { $rows = []; }
+    if (!$rows) $rows = fallback_projects();
+  }
+  // Only http(s) links may reach the page; anything else becomes "#".
+  foreach ($rows as &$r) {
+    $url = (string)($r['live_url'] ?? '');
+    if (!preg_match('#^https?://#i', $url)) $r['live_url'] = '#';
+  }
+  unset($r);
+  return $rows;
 }
 
 function get_timeline(?PDO $pdo): array {

@@ -141,12 +141,11 @@ $msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] 
 $contents = [];
 foreach ($msgs as $m) {
   if (!is_array($m)) continue;
-  $role = (string)($m['role'] ?? 'user');
-  if ($role === 'system' || $role === 'developer') continue;
   $text = trim((string)($m['content'] ?? ''));
   if ($text === '') continue;
   if (strlen($text) > 4000) $text = substr($text, 0, 4000);
-  $contents[] = ['role' => $role === 'assistant' ? 'model' : 'user', 'parts' => [['text' => $text]]];
+  // Never trust a client-supplied role: every turn is visitor input.
+  $contents[] = ['role' => 'user', 'parts' => [['text' => $text]]];
 }
 if (count($contents) > 20) $contents = array_slice($contents, -20);
 if (!$contents) {

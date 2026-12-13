@@ -51,8 +51,10 @@ function csrf_ok(): bool {
 }
 
 /**
- * Same-origin guard for JSON APIs. Blocks cross-site form/fetch POSTs.
- * Requests without browser headers (curl, CLI) pass — they cannot be CSRF'd.
+ * Same-origin guard for the public JSON APIs. Blocks cross-site form/fetch
+ * POSTs (CSRF), and is NOT authentication: these endpoints are public by
+ * design, so requests without browser headers (curl, scripts) pass through.
+ * Do not treat a true result as proof of a logged-in or trusted caller.
  */
 function same_origin_post(): bool {
   $site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
