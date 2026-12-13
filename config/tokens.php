@@ -104,7 +104,7 @@ return [
   ],
 
   'journey.kicker' => '03 Journey',
-  'journey.title'  => 'Five years of steady progress.',
+  'journey.title'  => 'Two years of steady progress.',
   'journey.lead'   => 'From first HTML page to shipping full stack products, a short history of how I got here.',
 
   'certs.kicker' => '04 Credentials',

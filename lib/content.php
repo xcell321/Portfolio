@@ -22,10 +22,10 @@ function get_projects(?PDO $pdo): array {
 function get_timeline(?PDO $pdo): array {
   $fb = [
     ['year'=>'Present','title'=>'Building the future','desc'=>'Continuously learning and evolving. Focused on creating exceptional digital experiences and helping businesses reach their goals through technology.','tags'=>'AI,Security,Product'],
-    ['year'=>'2024','title'=>'Full stack expertise','desc'=>'Became proficient in full stack development, mobile apps with React Native, and UI/UX design. Took on more complex and challenging projects.','tags'=>'Full Stack,React Native,UI/UX'],
-    ['year'=>'2023','title'=>'Professional growth','desc'=>'Joined a development team, contributed to large-scale applications, and sharpened my skills in TypeScript, databases, and cloud services.','tags'=>'TypeScript,Databases,Cloud'],
-    ['year'=>'2022','title'=>'Expanded my skills','desc'=>'Learned React, Next.js, and backend development with Node.js. Started freelancing and delivered solutions for small businesses and startups.','tags'=>'React,Next.js,Node.js'],
-    ['year'=>'2021','title'=>'Started my journey','desc'=>'Began learning web development with HTML, CSS, and JavaScript. Built my first projects and found my passion for creating digital experiences.','tags'=>'HTML,CSS,JavaScript'],
+    ['year'=>'2026','title'=>'Full stack expertise','desc'=>'Became proficient in full stack development, mobile apps with React Native, and UI/UX design. Took on more complex and challenging projects.','tags'=>'Full Stack,React Native,UI/UX'],
+    ['year'=>'2026','title'=>'Professional growth','desc'=>'Joined a development team, contributed to large-scale applications, and sharpened my skills in TypeScript, databases, and cloud services.','tags'=>'TypeScript,Databases,Cloud'],
+    ['year'=>'2026','title'=>'Expanded my skills','desc'=>'Learned React, Next.js, and backend development with Node.js. Started freelancing and delivered solutions for small businesses and startups.','tags'=>'React,Next.js,Node.js'],
+    ['year'=>'2025','title'=>'Started my journey','desc'=>'Began learning web development with HTML, CSS, and JavaScript. Built my first projects and found my passion for creating digital experiences.','tags'=>'HTML,CSS,JavaScript'],
   ];
   if (!$pdo) return $fb;
   try { $r = $pdo->query("SELECT * FROM timeline ORDER BY sort_order DESC")->fetchAll(); return $r ?: $fb; }

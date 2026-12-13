@@ -611,11 +611,13 @@ function tidyUp(){
   let data={};try{data=JSON.parse(term.dataset.term||'{}')}catch(e){}
   const out=data.out||{};
   const prompt=String(data.prompt||'~')+' ';
-  const intro=Array.isArray(data.intro)?data.intro:[];
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  const push=(cls,html)=>{const n=document.createElement('div');n.className=cls;n.innerHTML=html;body.appendChild(n);body.scrollTop=body.scrollHeight;return n};
-  const outLines=ls=>(Array.isArray(ls)?ls:[ls]).forEach(l=>push('term-line term-out',esc(l)));
+  const push=(cls,html)=>{const n=document.createElement('div');n.className=cls;n.innerHTML=html;if(row)body.insertBefore(n,row);else body.appendChild(n);body.scrollTop=body.scrollHeight;return n};
+  const outLines=ls=>(Array.isArray(ls)?ls:[ls]).forEach((l,i)=>{
+    const n=push('term-line term-out',esc(l));
+    if(!reduce&&n.animate)n.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:320,delay:Math.min(i*60,600),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+  });
   let row=null,input=null;
   function ensureInput(){
     if(row)return input;
@@ -626,34 +628,30 @@ function tidyUp(){
     row.appendChild(input);body.appendChild(row);body.scrollTop=body.scrollHeight;
     return input;
   }
-  function run(cmd){
+  function execute(cmd){
     const c=cmd.toLowerCase().trim();
-    push('term-line','<span class="term-prompt">'+esc(prompt)+'</span><span class="term-cmd">'+esc(cmd)+'</span>');
     if(c==='clear'){body.innerHTML='';row=null;input=null;ensureInput();input.focus();return}
     if(out[c])outLines(out[c]);else outLines('zsh: command not found: '+c);
     ensureInput();input.focus();
   }
-  bar&&bar.querySelectorAll('.term-btn').forEach(b=>b.addEventListener('click',()=>run(b.dataset.cmd||'')));
-  body.addEventListener('click',()=>{ensureInput();input&&input.focus()});
-  let started=false;
-  function start(){
-    if(started)return;started=true;
-    if(reduce||!intro.length){intro.forEach(c=>{push('term-line','<span class="term-prompt">'+esc(prompt)+'</span><span class="term-cmd">'+esc(c)+'</span>');if(out[c.toLowerCase()])outLines(out[c.toLowerCase()])});ensureInput();return}
-    let i=0;
-    (function next(){
-      if(i>=intro.length)return;
-      const cmd=intro[i++],line=push('term-line','<span class="term-prompt">'+esc(prompt)+'</span><span class="term-cmd"></span>');
-      const span=line.querySelector('.term-cmd');let k=0;
-      const t=setInterval(()=>{
-        span.textContent=cmd.slice(0,++k);body.scrollTop=body.scrollHeight;
-        if(k>=cmd.length){clearInterval(t);const c=cmd.toLowerCase();if(out[c])outLines(out[c]);ensureInput();setTimeout(next,360)}
-      },45);
-    })();
+  function run(cmd){
+    push('term-line','<span class="term-prompt">'+esc(prompt)+'</span><span class="term-cmd">'+esc(cmd)+'</span>');
+    execute(cmd);
   }
-  const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){io.disconnect();start()}})},{rootMargin:'0px 0px -15% 0px'});
-  const r=term.getBoundingClientRect();
-  if(r.top<window.innerHeight&&r.bottom>0)start();else io.observe(term);
-  setTimeout(start,4000);
+  // Command buttons type the command out, then reveal the output line by line.
+  function runAnimated(cmd){
+    const line=push('term-line','<span class="term-prompt">'+esc(prompt)+'</span><span class="term-cmd"></span>');
+    const span=line.querySelector('.term-cmd');
+    if(reduce||!span){if(span)span.textContent=cmd;execute(cmd);return}
+    let k=0;
+    const t=setInterval(()=>{
+      span.textContent=cmd.slice(0,++k);body.scrollTop=body.scrollHeight;
+      if(k>=cmd.length){clearInterval(t);setTimeout(()=>execute(cmd),140)}
+    },45);
+  }
+  bar&&bar.querySelectorAll('.term-btn').forEach(b=>b.addEventListener('click',()=>runAnimated(b.dataset.cmd||'')));
+  body.addEventListener('click',()=>{ensureInput();input&&input.focus()});
+  // Stay empty until the visitor clicks a command — nothing auto-runs.
 })();
 // projects scrollytelling: the article in view drives the sticky preview + tracker
 (function(){
