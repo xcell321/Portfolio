@@ -12,12 +12,15 @@ if ($method !== 'POST') {
   exit;
 }
 if (!same_origin_post()) {
+  security_log('csrf_fail', ['api' => 'chat']);
   http_response_code(403);
   header('Content-Type: application/json');
   echo json_encode(['error' => 'Forbidden']);
   exit;
 }
-if (!rate_limit('ai_chat', 30, 600) || !rate_limit('ai_chat_burst', 3, 10)) {
+if (!rate_limit('ai_chat', 30, 600) || !rate_limit('ai_chat_burst', 3, 10)
+    || !rate_limit('ai_chat_day', 100, 86400) || !global_rate_limit('ai_global_day', 1000, 86400)) {
+  security_log('rate_limit', ['bucket' => 'ai_chat']);
   http_response_code(429);
   header('Content-Type: application/json');
   echo json_encode(['error' => 'Too many requests. Please wait a moment and try again.']);
