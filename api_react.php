@@ -23,6 +23,11 @@ $action  = (string)($in['action'] ?? 'poll');
 $session = clean_session_id((string)($in['session'] ?? ''));
 
 if ($action === 'react') {
+  if (!rate_limit('react', 30, 60)) {
+    http_response_code(429);
+    echo json_encode(['ok' => false, 'error' => 'Too many reactions. Please wait a moment.']);
+    exit;
+  }
   $r = react_send($pdo, (string)($in['emoji'] ?? ''), $session);
   if (empty($r['ok'])) { http_response_code(400); echo json_encode(['ok' => false]); exit; }
   echo json_encode($r);
