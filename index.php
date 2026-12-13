@@ -37,9 +37,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['contact'])) {
       'message' => mb_substr(trim($_POST['message'] ?? ''), 0, 5000),
     ];
     if ($data['name'] && $data['message'] && filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-      save_message($pdo, $data);
-      $_SESSION['last_contact'] = time();
-      $msg_ok = sprintf(token('contact.ok'), $data['name']);
+      if (save_message($pdo, $data)) {
+        $_SESSION['last_contact'] = time();
+        $msg_ok = sprintf(token('contact.ok'), $data['name']);
+      } else {
+        security_log('db_fail', ['form' => 'contact']);
+        http_response_code(500);
+        $msg_ok = token('contact.err');
+      }
     } else {
       $msg_ok = token('contact.err');
     }

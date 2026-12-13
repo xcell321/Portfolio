@@ -142,8 +142,12 @@ $termJson = json_encode($term, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         <ul class="kit-chips">
           <?php
           $slugs = ['Next.js'=>'nextdotjs','React'=>'react','TypeScript'=>'typescript','Node.js'=>'nodedotjs','Tailwind CSS'=>'tailwindcss','Laravel'=>'laravel','Flutter'=>'flutter','Firebase'=>'firebase','MySQL'=>'mysql','Python'=>'python','Vercel'=>'vercel','Figma'=>'figma'];
-          foreach (token('toolkit', []) as $ti => $t): $slug = $slugs[$t] ?? ''; ?>
-          <li class="tool" style="--i:<?=$ti?>"><?php if ($slug): ?><img src="https://cdn.simpleicons.org/<?=$slug?>/a8a29e" alt="" width="14" height="14" loading="lazy" onerror="this.remove()"> <?php endif; ?><?=e($t)?></li>
+          foreach (token('toolkit', []) as $ti => $t):
+            $slug = $slugs[$t] ?? '';
+            $icon = 'assets/img/tools/' . $slug . '.svg';
+            $hasIcon = $slug !== '' && is_file(__DIR__ . '/../' . $icon);
+          ?>
+          <li class="tool" style="--i:<?=$ti?>"><?php if ($hasIcon): ?><img src="<?=e($icon)?>" alt="" width="14" height="14" loading="lazy"> <?php endif; ?><?=e($t)?></li>
           <?php endforeach; ?>
         </ul>
       </div>
