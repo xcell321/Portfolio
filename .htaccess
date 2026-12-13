@@ -1,0 +1,14 @@
+# Security: deny direct web access to secrets, VCS metadata, and draft/config docs.
+# Apache 2.4 (XAMPP). Files are matched by name anywhere; directories by request path.
+
+<IfModule mod_authz_core.c>
+  # Dotfiles and named secret/backup/schema files, in any directory.
+  <FilesMatch "(?i)(^\.env(\..*)?$|^\.git.*$|\.sql$|\.bak$)">
+    Require all denied
+  </FilesMatch>
+
+  # Directories that must never be served over HTTP.
+  <If "%{REQUEST_URI} =~ m#(?i)/(config|memory|\.git)(?:/|$)#">
+    Require all denied
+  </If>
+</IfModule>

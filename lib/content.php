@@ -273,9 +273,10 @@ function react_poll(?PDO $pdo, int $since, string $session): array {
   try {
     ensure_reaction_tables($pdo);
     touch_presence($pdo, $session);
-    // prune rows from closed tabs occasionally instead of every poll
+    // prune closed tabs and replayed reactions occasionally instead of every poll
     if (random_int(1, 20) === 1) {
       $pdo->exec("DELETE FROM presence WHERE last_seen < NOW() - INTERVAL 2 MINUTE");
+      $pdo->exec("DELETE FROM reaction_events WHERE created_at < NOW() - INTERVAL 5 MINUTE");
     }
     $last = (int)$pdo->query("SELECT COALESCE(MAX(id),0) FROM reaction_events")->fetchColumn();
     // $since = 0 means "first poll" — sync the cursor without replaying history
