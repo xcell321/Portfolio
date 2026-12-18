@@ -1,0 +1,53 @@
+/* Admin guest-notes page — dark theme matching the portfolio */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: #0e100e;
+  color: #f2f3ee;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+.wrap { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
+.card {
+  background: #161815;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 28px;
+}
+.login-card { max-width: 420px; margin: 8vh auto 0; }
+.sub { color: #9aa093; margin: 6px 0 20px; }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login-form label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: #c9cdc3; }
+.login-form input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0e100e;
+  color: #f2f3ee;
+  font: inherit;
+}
+.login-form input:focus { outline: 2px solid #c8f169; border-color: #c8f169; }
+.btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  background: #c8f169;
+  color: #0e100e;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn.ghost {
+  background: transparent;
+  color: #f2f3ee;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.btn.danger { background: transparent; color: #ff8a8a; border: 1px solid rgba(255, 138, 138, 0.4); }
+.error { color: #ff8a8a; margin: 0 0 12px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
