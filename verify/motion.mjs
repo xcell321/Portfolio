@@ -3,7 +3,7 @@
 //   node verify/motion.mjs dump  <url> [--out=file.json] [--reduced]
 //   node verify/motion.mjs diff  a.json b.json
 //   node verify/motion.mjs check [url] [--reduced]
-//   node verify/motion.mjs shot  [url] [--sections=a,b] [--hover=PHP] [--out=dir]
+//   node verify/motion.mjs shot  [url] [--sections=a,b] [--hover=JavaScript] [--out=dir]
 // `dump` measures by text content and by id, so it can compare our PHP site against any reference build
 // without knowing the other site's class names. `check` asserts our own spec table.
 // `shot` scrolls to each section id in a real 1440x900 viewport and captures it; reveals are forced
@@ -228,8 +228,8 @@ async function checkSite(url) {
       if (window.lenis) window.lenis.stop();
       const c = document.getElementById('skCard');
       if (!c) return { err: 'no #skCard' };
-      const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === "PHP");
-      if (!w) return { err: 'no PHP word' };
+      const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === "JavaScript");
+      if (!w) return { err: 'no JavaScript word' };
       window.scrollTo(0, w.getBoundingClientRect().top + scrollY - 400);
       const s = getComputedStyle(c);
       return { disp: s.display, parent: c.parentElement.tagName, aria: c.getAttribute('aria-hidden'),
@@ -239,7 +239,7 @@ async function checkSite(url) {
       skSetup.disp === 'none' && skSetup.parent === 'BODY' && skSetup.aria === 'true' && skSetup.payload,
       skSetup.err || JSON.stringify(skSetup));
     if (!skSetup.err) {
-      const pos = await ev(`() => { const w=[...document.querySelectorAll('.sk-word')].find(e=>e.dataset.tech==="PHP"); const r=w.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2), y:Math.round(r.y+r.height/2)}; }`);
+      const pos = await ev(`() => { const w=[...document.querySelectorAll('.sk-word')].find(e=>e.dataset.tech==="JavaScript"); const r=w.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2), y:Math.round(r.y+r.height/2)}; }`);
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pos.x, y: pos.y });
       await wait(450);
       const open = await ev(`() => {
@@ -266,8 +266,8 @@ async function checkSite(url) {
       check('S2b reference card entrance .22s scale/rotate',
         open.animDur === '0.22s' && open.anim === 'skIn', open.animDur + '/' + open.anim);
       const states = await ev(`() => {
-        const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === "PHP");
-        const other = w.parentElement.querySelector('.sk-word:not([data-tech="PHP"])');
+        const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === "JavaScript");
+        const other = w.parentElement.querySelector('.sk-word:not([data-tech="JavaScript"])');
         const sep = w.parentElement.querySelector('.sk-sep');
         return { word: getComputedStyle(w).color, other: other && getComputedStyle(other).color,
           sep: sep && getComputedStyle(sep).color, transform: getComputedStyle(w).transform };
@@ -277,7 +277,7 @@ async function checkSite(url) {
         && states.sep === 'rgb(41, 37, 36)' && states.transform === 'none', JSON.stringify(states));
       check('S3 shots come from project tags and link to the live site',
         open.frames >= 1 && open.tag === 'A' && /^https?:/.test(open.href || '') && open.target === '_blank'
-        && /16\s*\/\s*10/.test(open.ar || '') && /Remotee/.test(open.label || ''), JSON.stringify(open));
+        && /16\s*\/\s*10/.test(open.ar || '') && /reviewer-harness/.test(open.label || ''), JSON.stringify(open));
       check('S5 card type: note 12/19.5, foot mono 10 uppercase .16em',
         open.noteFs === '12px' && open.noteLh === '19.5px' && open.footFs === '10px'
         && Math.abs(parseFloat(open.footLs) - 1.6) < 0.05 && open.footTt === 'uppercase' && /mono/i.test(open.footFf),
@@ -303,7 +303,7 @@ async function checkSite(url) {
 
       // S6 keyboard path: focusing the word must open the card and name it as the description
       const kb = await ev(`() => {
-        const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'PHP');
+        const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'JavaScript');
         document.activeElement?.blur();   // the click above left focus here, so focus() would not fire
         w.focus();
         const c = document.getElementById('skCard');
@@ -507,19 +507,19 @@ async function checkSite(url) {
     // the card is not an animation, so reduced motion must not gate the feature away
     const rp = await ev(`() => {
       if (window.lenis) window.lenis.stop();
-      const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'PHP');
+      const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'JavaScript');
       if (!w || !document.getElementById('skCard')) return null;
       window.scrollTo(0, w.getBoundingClientRect().top + scrollY - 400);
       return 1;
     }`);
     if (rp) {
       await new Promise(r => setTimeout(r, 500));
-      const p = await ev(`() => { const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'PHP'); const r = w.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }`);
+      const p = await ev(`() => { const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === 'JavaScript'); const r = w.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }`);
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
       await new Promise(r => setTimeout(r, 150));
       const rd = await ev(`() => { const c = document.getElementById('skCard'); return c ? getComputedStyle(c).display : 'no card'; }`);
       check('REDUCED skill card still opens on hover', rd !== 'none' && rd === 'block', rd);
-    } else check('REDUCED skill card still opens on hover', false, 'no #skCard or no PHP word');
+    } else check('REDUCED skill card still opens on hover', false, 'no #skCard or no JavaScript word');
   }
 
   close();
@@ -656,6 +656,6 @@ if (mode === 'dump') {
   await shot(urlArg || MINE, args.find(a => a.startsWith('--out='))?.split('=')[1] || '.tmpshots', secs,
     args.find(a => a.startsWith('--hover='))?.split('=')[1]);
 } else {
-  console.log('usage: node verify/motion.mjs dump <url> [--out=f.json] | diff a.json b.json | check [url] [--reduced] | footer [url] [--reduced] | shot [url] [--sections=a,b] [--hover=PHP] [--out=dir]');
+  console.log('usage: node verify/motion.mjs dump <url> [--out=f.json] | diff a.json b.json | check [url] [--reduced] | footer [url] [--reduced] | shot [url] [--sections=a,b] [--hover=JavaScript] [--out=dir]');
   process.exit(2);
 }
