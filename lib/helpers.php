@@ -4,4 +4,5 @@ require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/tokens.php';
-require_once __DIR__ . '/engagement.php';
+require_once __DIR__ . '/likes.php';
+require_once __DIR__ . '/reactions.php';

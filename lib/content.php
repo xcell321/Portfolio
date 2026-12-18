@@ -58,12 +58,6 @@ function get_guestbook(?PDO $pdo, int $limit = 24): array {
   catch (Exception $ex) { return []; }
 }
 
-function get_likes(?PDO $pdo): int {
-  if (!$pdo) return 0;
-  try { return (int)$pdo->query("SELECT total FROM site_likes WHERE id=1")->fetchColumn(); }
-  catch (Exception $ex) { return 0; }
-}
-
 function save_message(?PDO $pdo, array $d): bool {
   if (!$pdo) return false;
   try {
@@ -77,5 +71,29 @@ function save_guestbook(?PDO $pdo, string $name, string $msg, string $color = 'l
   if (!$pdo || !$msg) return false;
   try { $pdo->prepare("INSERT INTO guestbook(name,message,color) VALUES(?,?,?)")->execute([$name,$msg,$color]); return true; }
   catch (Exception $ex) { return false; }
+}
+
+/**
+ * Which shipped projects used a given tech word — derived from project tags, never authored.
+ * Matching is exact and case-insensitive: the tag list is the contract. Containment was the
+ * first idea and it lied — "Tailwind CSS" matched a plain "CSS" tag and claimed a project
+ * used Tailwind. A word with no matching tag still gets its note, just no shots.
+ * Only rows with a real screenshot file come back.
+ *
+ * @return list<array{title:string, img:string, url:string}>
+ */
+function tech_usage(string $word, array $projects, int $max = 2): array {
+  $w = strtolower(trim($word));
+  if ($w === '') return [];
+  $out = [];
+  foreach ($projects as $p) {
+    $tags = array_map(static fn($t) => strtolower(trim($t)), explode(',', (string)($p['tags'] ?? '')));
+    if (!in_array($w, $tags, true)) continue;
+    $img = trim((string)($p['image'] ?? ''));
+    if ($img === '' || !is_file(__DIR__ . '/../' . $img)) continue;
+    $out[] = ['title' => (string)($p['title'] ?? ''), 'img' => $img, 'url' => trim((string)($p['live_url'] ?? ''))];
+    if (count($out) >= $max) break;
+  }
+  return $out;
 }
 

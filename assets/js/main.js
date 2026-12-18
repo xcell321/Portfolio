@@ -1365,6 +1365,16 @@ function popSticker(ev){
   if(!n){try{localStorage.setItem('sticker_pops','1')}catch(e){}}
   secret('sticker');
 }
+(function(){
+  const lp=document.getElementById('likePillTop');
+  if(lp)lp.addEventListener('click',like);
+  const sb=document.getElementById('stickerBadge');
+  if(sb)sb.addEventListener('click',popSticker);
+  document.querySelectorAll('.photo-card img').forEach(function(img){
+    img.addEventListener('error',function(){img.remove();});
+    if(img.complete&&!img.naturalWidth)img.remove();
+  });
+})();
 // ============================================================
 // ticklish wordmark letters + canvas confetti.
 //   letter: y:[0,-28%,0] rotate:[0,±12° rand,0] scaleY:[1,1.08,.94,1],
