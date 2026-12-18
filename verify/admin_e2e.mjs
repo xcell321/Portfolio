@@ -165,5 +165,15 @@ const r9 = await req(adminUrl, { action: 'delete', id: '999999999', csrf: csrfOf
 const g9b = await req(adminUrl);
 t('delete_missing_id_harmless', r9.status === 302 && g9b.status === 200 && g9b.text.includes('hi baby'));
 
+// 10. delete-all button is present
+const g10 = await req(adminUrl);
+t('delete_all_button_present',
+  g10.status === 200 && g10.text.includes('value="delete_all"') && g10.text.includes('Delete all notes'));
+
+// 11. delete-all without CSRF is rejected and changes nothing
+const r11 = await req(adminUrl, { action: 'delete_all' });
+const g11 = await req(adminUrl);
+t('delete_all_without_csrf_403', r11.status === 403 && g11.text.includes('hi baby'));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

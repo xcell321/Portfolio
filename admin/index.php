@@ -63,6 +63,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     admin_delete_note($pdo, (int)($_POST['id'] ?? 0));
     header('Location: ./');
     exit;
+  } elseif ($action === 'delete_all' && $logged) {
+    if (!csrf_ok()) {
+      http_response_code(403);
+      exit('Forbidden');
+    }
+    admin_delete_all_notes($pdo);
+    header('Location: ./');
+    exit;
   }
 
   $logged = !empty($_SESSION['admin_id']);
@@ -127,6 +135,11 @@ $notes = $logged ? admin_notes($pdo) : [];
           </li>
         <?php endforeach; ?>
       </ul>
+      <form method="POST" action="" class="delete-all-form" onsubmit="return confirm('Delete ALL notes?')">
+        <?=csrf_field()?>
+        <input type="hidden" name="action" value="delete_all">
+        <button type="submit" class="btn danger">Delete all notes</button>
+      </form>
     <?php endif; ?>
   </section>
 <?php endif; ?>
