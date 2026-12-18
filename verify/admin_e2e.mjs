@@ -100,5 +100,70 @@ t('logout_clears_session',
   && g5b.text.includes('name="first"')
   && !g5b.text.includes('Admin · Guest notes'));
 
+const siteUrl = new URL('../index.php', adminUrl).href;
+
+async function login() {
+  const g = await req(adminUrl);
+  const r = await req(adminUrl, {
+    action: 'login', csrf: csrfOf(g.text),
+    first: answers.first, last: answers.last, middle: answers.middle, likes: answers.likes,
+  });
+  return r.status === 302;
+}
+
+async function createTestNote(token) {
+  const home = await req(siteUrl);
+  const r = await req(siteUrl, {
+    csrf: csrfOf(home.text),
+    website: '',
+    gmsg: `e2e <b>bold</b> <script>alert(1)</script> ${token}`,
+    gname: 'e2e-test',
+    gcolor: 'lime',
+    gbook: '',
+  });
+  return r.status;
+}
+
+function noteId(html, needle) {
+  for (const part of html.split('<li class="note-row"').slice(1)) {
+    const block = part.split('</li>')[0];
+    if (block.includes(needle)) {
+      const m = block.match(/data-id="(\d+)"/);
+      if (m) return m[1];
+    }
+  }
+  return '';
+}
+
+// 6. a note with HTML renders escaped in the admin list
+const token = `e2e${Date.now()}`;
+await createTestNote(token);
+await login();
+const g6 = await req(adminUrl);
+t('note_escaped',
+  g6.status === 200
+  && g6.text.includes('&lt;b&gt;bold&lt;/b&gt;')
+  && g6.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;')
+  && !g6.text.includes('<script>alert(1)</script>'));
+const id = noteId(g6.text, token);
+
+// 7. delete without CSRF is rejected
+const r7 = await req(adminUrl, { action: 'delete', id });
+const g7 = await req(adminUrl);
+t('delete_without_csrf_403', id !== '' && r7.status === 403 && g7.text.includes(token));
+
+// 8. delete removes only that note
+const g8 = await req(adminUrl);
+const r8 = await req(adminUrl, { action: 'delete', id, csrf: csrfOf(g8.text) });
+const g8b = await req(adminUrl);
+t('delete_removes_only_that_note',
+  r8.status === 302 && !g8b.text.includes(token) && g8b.text.includes('hi baby'));
+
+// 9. delete with a missing id is harmless
+const g9 = await req(adminUrl);
+const r9 = await req(adminUrl, { action: 'delete', id: '999999999', csrf: csrfOf(g9.text) });
+const g9b = await req(adminUrl);
+t('delete_missing_id_harmless', r9.status === 302 && g9b.status === 200 && g9b.text.includes('hi baby'));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

@@ -51,3 +51,15 @@ h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
 .error { color: #ff8a8a; margin: 0 0 12px; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.empty { color: #9aa093; }
+.note-row {
+  background: #161815;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+.note-text { margin: 0 0 10px; word-break: break-word; }
+.note-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.note-meta { color: #9aa093; font-size: 0.85rem; }
+.note-row form { margin: 0; }
+.note-row .btn { padding: 6px 14px; font-size: 0.85rem; }

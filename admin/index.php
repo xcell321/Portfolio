@@ -55,10 +55,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     session_destroy();
     header('Location: ./');
     exit;
+  } elseif ($action === 'delete' && $logged) {
+    if (!csrf_ok()) {
+      http_response_code(403);
+      exit('Forbidden');
+    }
+    admin_delete_note($pdo, (int)($_POST['id'] ?? 0));
+    header('Location: ./');
+    exit;
   }
 
   $logged = !empty($_SESSION['admin_id']);
 }
+$notes = $logged ? admin_notes($pdo) : [];
 ?>
 <!doctype html>
 <html lang="en">
@@ -89,14 +98,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php else: ?>
   <section aria-label="Guest notes admin">
     <div class="head">
-      <h1>Admin · Guest notes</h1>
+      <div>
+        <h1>Admin · Guest notes</h1>
+        <p class="sub count"><?=count($notes)?> <?=count($notes) === 1 ? 'note' : 'notes'?></p>
+      </div>
       <form method="POST" action="" class="logout-form">
         <?=csrf_field()?>
         <input type="hidden" name="action" value="logout">
         <button type="submit" class="btn ghost">Logout</button>
       </form>
     </div>
-    <ul class="notes"></ul>
+    <?php if (!$notes): ?>
+      <p class="empty">No notes yet.</p>
+    <?php else: ?>
+      <ul class="notes">
+        <?php foreach ($notes as $n): ?>
+          <li class="note-row" data-id="<?=(int)$n['id']?>">
+            <p class="note-text"><?=nl2br(e((string)$n['message']))?></p>
+            <div class="note-foot">
+              <span class="note-meta">— <?=e(trim((string)$n['name']) !== '' ? (string)$n['name'] : 'Anonymous')?> · <?=e(date('M j', strtotime((string)$n['created_at']) ?: time()))?> · <?=e((string)$n['color'])?></span>
+              <form method="POST" action="" onsubmit="return confirm('Delete this note?')">
+                <?=csrf_field()?>
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="<?=(int)$n['id']?>">
+                <button type="submit" class="btn danger">Delete</button>
+              </form>
+            </div>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
   </section>
 <?php endif; ?>
 </main>
