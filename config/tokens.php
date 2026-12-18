@@ -170,7 +170,7 @@ return [
   ],
   'services' => ['Web applications','Mobile apps','Product design','Design systems','APIs & backends','UI engineering'],
   'skills' => [
-    ['Frontend','React / PHP / JavaScript / Tailwind CSS / CSS animations','Interfaces that feel fast, stay accessible, and hold up as the product grows.','JavaScript'],
+    ['Frontend','React / JavaScript / Tailwind CSS / CSS animations','Interfaces that feel fast, stay accessible, and hold up as the product grows.','JavaScript'],
     ['Backend','PHP / MySQL / Node.js / Firebase / Laravel','APIs, data models and services that stay boring in the best way.','PHP'],
     ['Mobile','Flutter / React Native','Cross-platform apps that feel native and share logic with the web.','Flutter'],
     ['Design','Figma / Design systems / UX','Interfaces, design systems and brand assets, considered end to end.','Figma'],
