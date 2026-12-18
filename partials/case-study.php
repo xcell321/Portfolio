@@ -42,7 +42,7 @@ $techIcon = static function (string $tag): string {
   ];
   $key = strtolower(trim($tag));
   if (!isset($map[$key])) return icon('code', 16);
-  return '<img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/' . $map[$key] . '" alt="" width="16" height="16" loading="lazy" decoding="async">';
+  return '<img src="assets/icons/devicon/' . $map[$key] . '" alt="" width="16" height="16" loading="lazy" decoding="async">';
 };
 ?>
 <main class="case-main"><div class="case-wrap">

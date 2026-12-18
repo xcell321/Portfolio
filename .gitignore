@@ -18,3 +18,17 @@ skills/
 # harness scratch (measured dumps and screenshots)
 verify/out/
 .tmpshots/
+# reviewer-harness
+*.bak
+*.bak.*
+.reviewer-harness/graph/
+*.bak*
+*.pre-harness*
+/.harness-manifest.json
+/opencode.json
+/.agents/
+/.claude/
+/.cline/
+/.github/skills/
+/.qoder/
+/.reviewer-harness/
