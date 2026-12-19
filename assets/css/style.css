@@ -1209,3 +1209,22 @@ html[data-low-end="true"] .ai-panel,html[data-low-end="true"] .hand-panel,html[d
   .case-shot-frame,.case-next,.case-next>svg,.case-back{transition:none}
 }
 html[data-low-end="true"] .case-lb-bar{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(0,0,0,.92)}
+/* ===== privacy page ===== */
+.footer-privacy{color:#57534e;transition:color .2s}
+.footer-privacy:hover,.footer-privacy:focus-visible{color:#e7e5e4}
+.privacy-main{padding-bottom:96px}
+.privacy-wrap{max-width:48rem}
+.privacy-head{margin-top:48px}
+.privacy-updated{margin-top:12px;font-size:12px;line-height:16px;letter-spacing:.14em;text-transform:uppercase;color:#78716c}
+.privacy-body{margin-top:40px;font-size:15px;line-height:1.75;color:#a8a29e}
+.privacy-body section{margin-top:32px}
+.privacy-body h2{margin:0 0 10px;font-family:var(--display);font-size:21px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--acc)}
+.privacy-body p+p{margin-top:12px}
+.privacy-body ul{margin:0;padding-left:20px;display:grid;gap:10px;list-style:disc}
+.privacy-body li::marker{color:var(--acc)}
+.privacy-body strong{color:#e7e5e4;font-weight:500}
+.privacy-body a{color:var(--acc);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--acc) 40%,transparent);transition:text-decoration-color .2s}
+.privacy-body a:hover,.privacy-body a:focus-visible{text-decoration-color:var(--acc)}
+.privacy-body code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;color:#d6d3d1;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+.privacy-back{margin-top:44px}
+@media(min-width:640px){.privacy-body{font-size:16px}.privacy-body h2{font-size:23px}}

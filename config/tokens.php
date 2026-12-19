@@ -150,7 +150,7 @@ return [
   'contact.f_send'    => 'Send inquiry',
   'contact.f_note'    => 'This opens your mail app. Nothing is stored on this site.',
   'contact.need_chips'   => ['Web app', 'Mobile app', 'UI/UX design', 'Landing page', 'Something else'],
-  'contact.budget_chips' => ['< $1k', '$1k – 5k', '$5k – 10k', '$10k+', 'Not sure yet'],
+  'contact.budget_chips' => ['Not sure yet'],
   'contact.ok'  => 'Thanks %s! I got your message. I\'ll reply within 1 business day. 💚',
   'contact.err' => 'Please fill in Name, Email, and Message.',
 
