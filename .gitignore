@@ -15,6 +15,11 @@ memory-backup/
 reviewer-harness/
 skills/
 
+# Internal folders — local only, not part of the portfolio
+docs/
+.playwright-cli/
+verify/
+tools/
 
 # harness scratch (measured dumps and screenshots)
 verify/out/
