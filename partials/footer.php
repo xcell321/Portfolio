@@ -27,6 +27,7 @@ $palSocials = [
         <?php foreach ($palNav as $item): ?>
         <li><a href="<?=e($home)?>#<?=e($item['id'])?>"><?=e($item['label'])?></a></li>
         <?php endforeach; ?>
+        <li><a href="privacy">Privacy</a></li>
       </ul>
     </nav>
     <div class="footer-socials">
@@ -47,7 +48,7 @@ $palSocials = [
   <div class="big tickle" id="bigName" aria-label="<?=e(strtoupper(token('owner_name')))?>"><?=$big_name?></div>
   <p class="footer-note"><?=e(token('foot.tickle'))?></p>
   <div class="footer-bottom">
-    <div>© <?=date('Y')?> <?=e(token('owner_name'))?>. <?=e(token('foot.rights'))?></div>
+    <div>&copy; <?=date('Y')?> <?=e(token('owner_name'))?>. <?=e(token('foot.rights'))?> &middot; <a class="footer-privacy" href="privacy">Privacy</a></div>
     <div class="footer-actions">
       <button class="pill like" id="likePillFoot" onclick="like(event)" data-sound="none" data-on="<?=e(token('like.on','You liked this'))?>" data-off="<?=e(token('like.off','Like this portfolio'))?>" title="Like" aria-label="<?=e(token('like.off','Like this portfolio'))?>" aria-pressed="false"><?=icon('heart',14)?> <span id="likeLabelFoot"><?=e(token('like.off','Like this portfolio'))?></span></button>
       <a class="footer-top" href="#top"><?=e(token('foot.top','Back to top'))?> <?=icon('arrow_up',14)?></a>
@@ -118,7 +119,7 @@ window.PAL_ICONS=<?=json_encode($palIcons, JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|J
 window.AI_ICONS={open:<?=json_encode($aiIcons['circle'])?>,send:<?=json_encode($aiIcons['send'])?>,close:<?=json_encode($aiIcons['close'])?>};
 </script>
 <script src="assets/js/vendor/lenis.min.js?v=20261019a"></script>
-<script src="assets/js/main.js?v=20261211a"></script>
+<script src="assets/js/main.js?v=20261218a"></script>
 <script>
 // stub so the nav hand button doesn't ReferenceError while the ES module loads
 window.toggleHandTracking = window.toggleHandTracking || function () {
@@ -129,5 +130,5 @@ window.stopHandTracking = window.stopHandTracking || function () {
   document.getElementById('handPanel')?.classList.remove('show');
 };
 </script>
-<script type="module" src="assets/js/hand-tracking.js?v=20261018h"></script>
+<script type="module" src="assets/js/hand-tracking.js?v=20261219a"></script>
 </body></html>

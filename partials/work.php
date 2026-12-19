@@ -2,6 +2,12 @@
 // Projects — sticky scrollytelling layout (ported from the "Selected work" design).
 $slug   = function (string $t): string { return trim(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $t)), '-'); };
 $domain = (string)token('work.preview_domain', 'example.com');
+// Address chip shows the real live URL; sample rows without one keep the mock domain.
+$preview_url = function (array $p) use ($slug, $domain): string {
+  $u = trim((string)($p['live_url'] ?? ''));
+  if (preg_match('#^https?://#i', $u)) return rtrim(preg_replace('#^https?://#i', '', $u), '/');
+  return $slug((string)($p['title'] ?? '')) . '.' . $domain;
+};
 
 // Walkthrough pan: --pan is a % of the image height, duration follows its rendered height.
 $pan = function (string $rel): array {
@@ -99,7 +105,7 @@ $mock = function (array $p, string $ic, int $dur): string {
           <div class="stage">
             <div class="browser">
               <div class="chrome">
-                <div class="url"><span class="url-text"><?=e($slug((string)($projects[0]['title'] ?? '')).'.'.$domain)?></span></div>
+                <div class="url"><span class="url-text"><?=e($preview_url($projects[0] ?? []))?></span></div>
               </div>
               <div class="screen">
                 <?php foreach ($projects as $i => $p):
@@ -107,7 +113,7 @@ $mock = function (array $p, string $ic, int $dur): string {
                   $img = trim((string)($p['image'] ?? ''));
                   $has = $img !== '' && is_file(__DIR__ . '/../' . $img);
                   [$panVal, $panDur] = $has ? $pan($img) : ['', '']; ?>
-                <div class="shot<?=$i === 0 ? ' on' : ''?><?=$has ? ' shot--img' : ''?>" data-index="<?=$i?>" data-domain="<?=e($slug((string)$p['title']).'.'.$domain)?>">
+                <div class="shot<?=$i === 0 ? ' on' : ''?><?=$has ? ' shot--img' : ''?>" data-index="<?=$i?>" data-domain="<?=e($preview_url($p))?>">
                   <?php if ($has): ?>
                   <img class="shot-img" src="<?=e($img)?>" alt="<?=e($p['title'])?> — full page preview" loading="lazy" decoding="async"<?=($panVal !== '' ? ' style="--pan:'.$panVal.';--pan-duration:'.$panDur.'"' : '')?>>
                   <?php else: ?><?=$mock($p, $ic, 12 + $i * 3)?><?php endif; ?>

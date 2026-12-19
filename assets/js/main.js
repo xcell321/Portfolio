@@ -1457,6 +1457,14 @@ function popSticker(ev){
   const letters=[].slice.call(box.querySelectorAll('span')).filter(s=>s.textContent.trim());
   const poked=new Set();
   let announced=false;
+  // already-found visitors keep the full color on reload; new visitors stay idle
+  try{
+    const got=JSON.parse(localStorage.getItem('edsiel-secrets')||'[]');
+    if(Array.isArray(got)&&got.indexOf('wordmark')>-1){
+      announced=true;
+      letters.forEach((s,i)=>{poked.add(i);s.classList.add('poked');});
+    }
+  }catch(e){}
   function poke(el){
     // the poke fires before the reduced-motion guard, so the
     // secret still unlocks even without motion — only the animation is skipped
