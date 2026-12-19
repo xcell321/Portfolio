@@ -1,8 +1,9 @@
 <?php
-// AI chat endpoint — Google Gemini streaming (SSE). Key is read from .env.
+// AI chat endpoint — Groq (OpenAI-compatible) or Google Gemini streaming (SSE). Key is read from .env.
 
 require __DIR__ . '/lib/env.php';
 require __DIR__ . '/lib/helpers.php';
+require __DIR__ . '/lib/database.php';
 require __DIR__ . '/lib/ai.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -43,7 +44,8 @@ function sse_text(string $t): void { sse_data(['t' => $t]); }
 function sse_error(string $m): void { sse_data(['error' => $m]); }
 function sse_done(): void { echo "data: [DONE]\n\n"; @flush(); }
 
-$key = (string)env_get('GEMINI_API_KEY', env_get('AI_API_KEY', ''));
+$provider = ai_provider();
+$key = ai_api_key();
 if ($key === '') {
   sse_error('The AI assistant is not configured yet.');
   sse_done();
@@ -53,43 +55,61 @@ if ($key === '') {
 $in    = json_decode((string)file_get_contents('php://input'), true);
 $msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] : [];
 
-$contents = [];
+$turns = [];
 foreach ($msgs as $m) {
   if (!is_array($m)) continue;
   $text = trim((string)($m['content'] ?? ''));
   if ($text === '') continue;
   if (strlen($text) > 4000) $text = substr($text, 0, 4000);
   // Never trust a client-supplied role: every turn is visitor input.
-  $contents[] = ['role' => 'user', 'parts' => [['text' => $text]]];
+  $turns[] = $text;
 }
-if (count($contents) > 20) $contents = array_slice($contents, -20);
-if (!$contents) {
+if (count($turns) > 20) $turns = array_slice($turns, -20);
+if (!$turns) {
   sse_error('Please type a message first.');
   sse_done();
   exit;
 }
-if ($contents[0]['role'] !== 'user') {
-  array_unshift($contents, ['role' => 'user', 'parts' => [['text' => 'Hello']]]);
-}
 
-$base  = rtrim((string)env_get('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'), '/');
-$model = ai_model($key);
-$url   = $base . '/models/' . $model . ':streamGenerateContent?alt=sse';
-$body  = json_encode([
-  'systemInstruction' => ['parts' => [['text' => ai_system_prompt()]]],
-  'contents'          => $contents,
-  'generationConfig'  => ['temperature' => 0.7, 'maxOutputTokens' => 2048],
-]);
+$context = ai_retrieve_context($turns[count($turns) - 1], $key);
+$system  = ai_system_prompt($context);
+
+if ($provider === 'groq') {
+  $model = ai_groq_model($key);
+  $url   = ai_groq_base() . '/chat/completions';
+  $body  = json_encode([
+    'model'       => $model,
+    'messages'    => array_merge(
+      [['role' => 'system', 'content' => $system]],
+      array_map(fn(string $t) => ['role' => 'user', 'content' => $t], $turns)
+    ),
+    'temperature' => 0.4,
+    'max_tokens'  => 2048,
+    'stream'      => true,
+  ]);
+  $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $key];
+} else {
+  $contents = array_map(fn(string $t) => ['role' => 'user', 'parts' => [['text' => $t]]], $turns);
+  $base  = rtrim((string)env_get('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'), '/');
+  $model = ai_model($key);
+  $url   = $base . '/models/' . $model . ':streamGenerateContent?alt=sse';
+  $body  = json_encode([
+    'systemInstruction' => ['parts' => [['text' => $system]]],
+    'contents'          => $contents,
+    'generationConfig'  => ['temperature' => 0.4, 'maxOutputTokens' => 2048],
+  ]);
+  $headers = ['Content-Type: application/json', 'x-goog-api-key: ' . $key];
+}
 
 $buf = ''; $sawText = false; $errored = false;
 $ch = curl_init($url);
 curl_setopt_array($ch, [
   CURLOPT_POST           => true,
-  CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
+  CURLOPT_HTTPHEADER     => $headers,
   CURLOPT_POSTFIELDS     => $body,
   CURLOPT_TIMEOUT        => 90,
   CURLOPT_CONNECTTIMEOUT => 15,
-  CURLOPT_WRITEFUNCTION  => function ($ch, $chunk) use (&$buf, &$sawText, &$errored) {
+  CURLOPT_WRITEFUNCTION  => function ($ch, $chunk) use (&$buf, &$sawText, &$errored, $provider) {
     $buf .= $chunk;
     while (($pos = strpos($buf, "\n")) !== false) {
       $line = trim(substr($buf, 0, $pos));
@@ -100,11 +120,14 @@ curl_setopt_array($ch, [
       $j = json_decode($data, true);
       if (!is_array($j)) continue;
       if (isset($j['error'])) {
-        sse_error(ai_map_error(0, (string)($j['error']['message'] ?? '')));
+        $em = is_array($j['error']) ? (string)($j['error']['message'] ?? '') : (string)$j['error'];
+        sse_error(ai_map_error(0, $em));
         $errored = true;
         return -1;
       }
-      $t = $j['candidates'][0]['content']['parts'][0]['text'] ?? '';
+      $t = $provider === 'groq'
+        ? ($j['choices'][0]['delta']['content'] ?? '')
+        : ($j['candidates'][0]['content']['parts'][0]['text'] ?? '');
       if ($t !== '') { $sawText = true; sse_text((string)$t); }
     }
     return strlen($chunk);

@@ -76,14 +76,20 @@ function ensureLandmarker() {
     lmP = (async () => {
       const { FilesetResolver, HandLandmarker } = await import(LIB_URL);
       const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-      landmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+      const opts = (delegate) => ({
+        baseOptions: { modelAssetPath: MODEL_URL, delegate },
         runningMode: "VIDEO",
         numHands: 1,
         minHandDetectionConfidence: 0.5,
         minHandPresenceConfidence: 0.5,
         minTrackingConfidence: 0.5
       });
+      try {
+        landmarker = await HandLandmarker.createFromOptions(vision, opts("GPU"));
+      } catch (gpuErr) {
+        console.warn("[hand] GPU delegate failed, retrying with CPU", gpuErr);
+        landmarker = await HandLandmarker.createFromOptions(vision, opts("CPU"));
+      }
       return landmarker;
     })();
     lmP.catch(() => {}); // guard: if cancelled mid-load, no unhandled rejection
