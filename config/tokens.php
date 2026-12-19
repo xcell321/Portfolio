@@ -164,7 +164,7 @@ return [
   'theme.note'  => 'saved for your next visit',
 
   'stats' => [
-    ['num' => '04', 'label' => 'Products shipped'],
+    ['num' => '0', 'label' => 'Products shipped'],
     ['num' => '2+', 'label' => 'Years Exp'],
     ['num' => '15+', 'label' => 'Personal Projects'],
   ],

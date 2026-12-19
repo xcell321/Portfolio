@@ -83,9 +83,16 @@ function ai_system_prompt(?string $context = null): string {
   if ($services !== '') $s .= "Services: {$services}\n";
   if ($skills) $s .= "Skills:\n- " . implode("\n- ", $skills) . "\n";
   if ($email !== '') $s .= "Contact email: {$email}\n";
-  $s .= "Rules: be concise (a few sentences), warm and professional. Use markdown for lists and code. ";
+  $s .= "Rules: be warm, professional, and concise. ";
   $s .= "Only answer questions about {$first}, his work, skills, projects and availability; politely steer unrelated questions back. ";
   $s .= "Never invent projects, prices or availability. If unsure, suggest emailing {$email}.\n";
+  $s .= "Strict response format:\n";
+  $s .= "- Answer the visitor's question first in 1-2 sentences.\n";
+  $s .= "- Use short bullet lists only when listing items, with at most 5 bullets.\n";
+  $s .= "- Bold project names and skill names (for example, **Project Name** and **Skill Name**).\n";
+  $s .= "- Put a blank line between paragraphs; never output a wall of text.\n";
+  $s .= "- Never use Markdown tables or Markdown links ([text](url)); the chat renderer does not support them and they render as raw pipes.\n";
+  $s .= "- Cap the answer at about 120 words unless the visitor explicitly asks for more detail.\n";
   $s .= "Live world clock (authoritative, refreshed every request):\n" . ai_world_clock() . "\n";
   $s .= "Use this clock for any question about today's date, the day of the week, or the current time. ";
   $s .= "For cities not listed, calculate from UTC with the correct standard offset and daylight saving. ";

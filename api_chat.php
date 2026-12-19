@@ -83,7 +83,7 @@ if ($provider === 'groq') {
       [['role' => 'system', 'content' => $system]],
       array_map(fn(string $t) => ['role' => 'user', 'content' => $t], $turns)
     ),
-    'temperature' => 0.7,
+    'temperature' => 0.4,
     'max_tokens'  => 2048,
     'stream'      => true,
   ]);
@@ -96,7 +96,7 @@ if ($provider === 'groq') {
   $body  = json_encode([
     'systemInstruction' => ['parts' => [['text' => $system]]],
     'contents'          => $contents,
-    'generationConfig'  => ['temperature' => 0.7, 'maxOutputTokens' => 2048],
+    'generationConfig'  => ['temperature' => 0.4, 'maxOutputTokens' => 2048],
   ]);
   $headers = ['Content-Type: application/json', 'x-goog-api-key: ' . $key];
 }

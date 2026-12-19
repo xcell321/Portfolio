@@ -8,7 +8,7 @@
   </FilesMatch>
 
   # Directories that must never be served over HTTP.
-  <If "%{REQUEST_URI} =~ m#(?i)/(config|memory|data|tools|\.git)(?:/|$)#">
+  <If "%{REQUEST_URI} =~ m#(?i)^(?:/[^/]+)?/(config|memory|data|tools|\.git)(?:/|$)#">
     Require all denied
   </If>
 </IfModule>
