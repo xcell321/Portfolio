@@ -3,6 +3,7 @@
 
 require __DIR__ . '/lib/env.php';
 require __DIR__ . '/lib/helpers.php';
+require __DIR__ . '/lib/database.php';
 require __DIR__ . '/lib/ai.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -70,13 +71,16 @@ if (!$turns) {
   exit;
 }
 
+$context = ai_retrieve_context($turns[count($turns) - 1], $key);
+$system  = ai_system_prompt($context);
+
 if ($provider === 'groq') {
   $model = ai_groq_model($key);
   $url   = ai_groq_base() . '/chat/completions';
   $body  = json_encode([
     'model'       => $model,
     'messages'    => array_merge(
-      [['role' => 'system', 'content' => ai_system_prompt()]],
+      [['role' => 'system', 'content' => $system]],
       array_map(fn(string $t) => ['role' => 'user', 'content' => $t], $turns)
     ),
     'temperature' => 0.7,
@@ -90,7 +94,7 @@ if ($provider === 'groq') {
   $model = ai_model($key);
   $url   = $base . '/models/' . $model . ':streamGenerateContent?alt=sse';
   $body  = json_encode([
-    'systemInstruction' => ['parts' => [['text' => ai_system_prompt()]]],
+    'systemInstruction' => ['parts' => [['text' => $system]]],
     'contents'          => $contents,
     'generationConfig'  => ['temperature' => 0.7, 'maxOutputTokens' => 2048],
   ]);

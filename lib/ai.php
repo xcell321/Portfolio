@@ -1,6 +1,8 @@
 <?php
 // AI chat domain: system prompt, model pick, error mapping. No SSE, no HTTP response.
 
+require_once __DIR__ . '/knowledge.php';
+
 function ai_env(string $key, string $default = ''): string {
   static $aliases = [
     'GROQ_API_KEY' => 'Groq_API_KEY',
@@ -59,7 +61,7 @@ function ai_map_error(int $code, string $msg = ''): string {
   return 'The AI assistant is unavailable right now.';
 }
 
-function ai_system_prompt(): string {
+function ai_system_prompt(?string $context = null): string {
   $name  = (string)token('owner_name', 'the site owner');
   $first = (string)token('first_name', $name);
   $role  = (string)token('role', 'Full Stack Developer');
@@ -88,7 +90,47 @@ function ai_system_prompt(): string {
   $s .= "Use this clock for any question about today's date, the day of the week, or the current time. ";
   $s .= "For cities not listed, calculate from UTC with the correct standard offset and daylight saving. ";
   $s .= "You have no web browsing, so never claim live news or other real-time data beyond this clock.";
+
+  $context = $context !== null ? trim($context) : '';
+  if ($context !== '') {
+    $s .= "\n\nRetrieved portfolio knowledge (authoritative context):\n" . $context . "\n\n";
+    $s .= "Grounding rules:\n";
+    $s .= "- Facts about {$first} must come from the context above; if the context does not cover the question, say so plainly and suggest emailing {$email}.\n";
+    $s .= "- Never invent projects, prices, availability, or credentials.\n";
+    $s .= "- Match the visitor's language (English or Bisaya).";
+  }
   return $s;
+}
+
+function ai_retrieve_context(string $question, string $key = ''): string {
+  try {
+    $question = trim($question);
+    if ($question === '') return '';
+    $embedKey = knowledge_embed_key();
+    if ($embedKey === '' && ai_provider() === 'gemini' && trim($key) !== '') {
+      $embedKey = trim($key);
+    }
+    if ($embedKey === '') return '';
+
+    $pdo = function_exists('db_connect') ? db_connect() : null;
+    $index = knowledge_index_current($pdo, $embedKey);
+    if (!is_array($index) || !knowledge_index_valid($index)) return '';
+    $model = trim((string)($index['embedding_model'] ?? ''));
+    if ($model === '') return '';
+
+    $vec = knowledge_embed_query($question, $embedKey, $model);
+    if (!is_array($vec)) return '';
+    $top = knowledge_select_chunks($index['chunks'], $vec);
+    if (!$top) return '';
+
+    $parts = [];
+    foreach ($top as $i => $c) {
+      $parts[] = '[' . ($i + 1) . '] ' . $c['title'] . "\n" . $c['text'];
+    }
+    return implode("\n\n", $parts);
+  } catch (Throwable $e) {
+    return '';
+  }
 }
 
 function ai_model(string $key): string {
