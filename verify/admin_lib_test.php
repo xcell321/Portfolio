@@ -19,11 +19,13 @@ function t(string $name, bool $cond): void {
 
 $fixture = ['first' => 'Test', 'last' => 'User', 'middle' => 'Mid', 'likes' => 'Chess'];
 $fixtureBlob = admin_answers_blob($fixture);
+$beforeIds = array_map('intval', $pdo->query('SELECT id FROM guestbook ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
 
 $pdo->beginTransaction();
 try {
   t('normalize_case', admin_normalize("  Edsiel  ") === 'edsiel');
-  t('normalize_whitespace', admin_normalize("  Video   Games ") === 'video games');
+  t('normalize_whitespace', admin_normalize("  Video   Games ") === 'videogames');
+  t('normalize_punctuation', admin_normalize(" Video-Games! ") === 'videogames');
   t('blob_order',
     admin_answers_blob(['first' => 'Test', 'last' => 'User', 'middle' => 'Mid', 'likes' => 'Chess']) === 'test|user|mid|chess'
     && admin_answers_blob([]) === '|||');
@@ -52,9 +54,8 @@ try {
   $pdo->rollBack();
 }
 
-$st = $pdo->prepare("SELECT COUNT(*) FROM guestbook WHERE message = 'hi baby'");
-$st->execute();
-t('rollback_restores_existing', (int)$st->fetchColumn() === 1);
+$afterIds = array_map('intval', $pdo->query('SELECT id FROM guestbook ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+t('rollback_restores_existing', $afterIds === $beforeIds);
 
 echo "$pass passed, $fail failed\n";
 exit($fail === 0 ? 0 : 1);

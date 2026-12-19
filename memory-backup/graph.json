@@ -1,0 +1,442 @@
+{
+  "generated_by": "reviewer-harness",
+  "nodes": [
+    {
+      "id": "about-cards-design",
+      "title": "About cards — mikedev-style surface (2026-10-28)",
+      "file": "about-cards-design.md",
+      "tags": []
+    },
+    {
+      "id": "ai-widget",
+      "title": "AI chat pill - exact mikedev expanded state (2026-11-08)",
+      "file": "ai-widget.md",
+      "tags": []
+    },
+    {
+      "id": "animation-skill-pack",
+      "title": "Animation skill pack — 4 grouped global skills + 52 references (2026-12-13)",
+      "file": "animation-skill-pack.md",
+      "tags": []
+    },
+    {
+      "id": "app-security-hardening",
+      "title": "App security hardening (2026-10-24)",
+      "file": "app-security-hardening.md",
+      "tags": []
+    },
+    {
+      "id": "case-study-page",
+      "title": "Case study page - mikedev project port (2026-11-04)",
+      "file": "case-study-page.md",
+      "tags": []
+    },
+    {
+      "id": "contact-clone",
+      "title": "Contact section — exact mikedev clone (2026-11-06)",
+      "file": "contact-clone.md",
+      "tags": []
+    },
+    {
+      "id": "creds-networking-basics-badge",
+      "title": "Credentials — Networking Basics badge + certificate preview (2026-12-11)",
+      "file": "creds-networking-basics-badge.md",
+      "tags": []
+    },
+    {
+      "id": "creds-timeline-design",
+      "title": "Credentials + journey - mikedev-style previews and scroll-spy (2026-10-28)",
+      "file": "creds-timeline-design.md",
+      "tags": []
+    },
+    {
+      "id": "decisions",
+      "title": "Decisions",
+      "file": "decisions.md",
+      "tags": []
+    },
+    {
+      "id": "guestbook-wall",
+      "title": "Guestbook wall - exact mikedev port (2026-11-04)",
+      "file": "guestbook-wall.md",
+      "tags": []
+    },
+    {
+      "id": "journey-exact-port",
+      "title": "Journey section - exact mikedev port (2026-11-03)",
+      "file": "journey-exact-port.md",
+      "tags": []
+    },
+    {
+      "id": "php-security-update",
+      "title": "Stack security update — PHP 8.5.12 / Apache 2.4.69 / MariaDB 11.4.7 / phpMyAdmin 5.2.3 (2026-10-24)",
+      "file": "php-security-update.md",
+      "tags": []
+    },
+    {
+      "id": "project-scrollytelling",
+      "title": "Project section - exact mikedev scrollytelling (2026-11-06)",
+      "file": "project-scrollytelling.md",
+      "tags": []
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "file": "project.md",
+      "tags": []
+    },
+    {
+      "id": "reviewer-harness-project",
+      "title": "reviewer-harness project entry (2026-11-07)",
+      "file": "reviewer-harness-project.md",
+      "tags": []
+    },
+    {
+      "id": "security-fixes-2026-10-28",
+      "title": "Security fixes (2026-10-28)",
+      "file": "security-fixes-2026-10-28.md",
+      "tags": []
+    },
+    {
+      "id": "skill-card-animation",
+      "title": "Skill word hover animation - exact mikedev port (2026-11-03)",
+      "file": "skill-card-animation.md",
+      "tags": []
+    },
+    {
+      "id": "toolkit-drag-design",
+      "title": "Toolkit card — mikedev-style drag + spring (2026-10-28)",
+      "file": "toolkit-drag-design.md",
+      "tags": []
+    },
+    {
+      "id": "wordmark-tickle-design",
+      "title": "Footer wordmark — exact mikedev color, opacity and tickle (2026-11-03)",
+      "file": "wordmark-tickle-design.md",
+      "tags": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "about-cards-design",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "about-cards-design",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "ai-widget",
+      "to": "project-scrollytelling",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "ai-widget",
+      "to": "contact-clone",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "ai-widget",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "animation-skill-pack",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "animation-skill-pack",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "animation-skill-pack",
+      "to": "skill-card-animation",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "app-security-hardening",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "app-security-hardening",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "app-security-hardening",
+      "to": "php-security-update",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "case-study-page",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "case-study-page",
+      "to": "guestbook-wall",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "case-study-page",
+      "to": "journey-exact-port",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "case-study-page",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "contact-clone",
+      "to": "case-study-page",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "contact-clone",
+      "to": "guestbook-wall",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "contact-clone",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-networking-basics-badge",
+      "to": "creds-timeline-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-networking-basics-badge",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-networking-basics-badge",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-timeline-design",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-timeline-design",
+      "to": "about-cards-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "creds-timeline-design",
+      "to": "toolkit-drag-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "decisions",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "guestbook-wall",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "guestbook-wall",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "guestbook-wall",
+      "to": "skill-card-animation",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "journey-exact-port",
+      "to": "creds-timeline-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "journey-exact-port",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "journey-exact-port",
+      "to": "skill-card-animation",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "php-security-update",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "project-scrollytelling",
+      "to": "contact-clone",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "project-scrollytelling",
+      "to": "case-study-page",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "project-scrollytelling",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "project",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "reviewer-harness-project",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "reviewer-harness-project",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "security-fixes-2026-10-28",
+      "to": "app-security-hardening",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "security-fixes-2026-10-28",
+      "to": "php-security-update",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "security-fixes-2026-10-28",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "skill-card-animation",
+      "to": "about-cards-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "skill-card-animation",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "skill-card-animation",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "toolkit-drag-design",
+      "to": "about-cards-design",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "toolkit-drag-design",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "toolkit-drag-design",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "wordmark-tickle-design",
+      "to": "project",
+      "type": "link",
+      "tag": "EXTRACTED"
+    },
+    {
+      "from": "wordmark-tickle-design",
+      "to": "decisions",
+      "type": "link",
+      "tag": "EXTRACTED"
+    }
+  ],
+  "dangling": [],
+  "communities": [
+    {
+      "id": "about-cards-design",
+      "members": [
+        "about-cards-design",
+        "ai-widget",
+        "animation-skill-pack",
+        "app-security-hardening",
+        "case-study-page",
+        "contact-clone",
+        "creds-networking-basics-badge",
+        "creds-timeline-design",
+        "decisions",
+        "guestbook-wall",
+        "journey-exact-port",
+        "php-security-update",
+        "project",
+        "project-scrollytelling",
+        "reviewer-harness-project",
+        "security-fixes-2026-10-28",
+        "skill-card-animation",
+        "toolkit-drag-design",
+        "wordmark-tickle-design"
+      ]
+    }
+  ]
+}

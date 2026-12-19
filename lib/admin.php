@@ -1,10 +1,10 @@
 <?php
 // Admin guest-note logic: answer hash check, note list, deletes. No HTML.
 
-/** Trim, lowercase, collapse inner whitespace. */
+/** Lowercase and keep letters/digits only — ignores case, spaces and punctuation. */
 function admin_normalize(string $s): string {
-  $s = preg_replace('/\s+/u', ' ', trim($s)) ?? trim($s);
-  return strtolower($s);
+  $s = preg_replace('/[^\p{L}\p{N}]+/u', '', $s) ?? '';
+  return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s);
 }
 
 /** Combine the four normalized answers into the string that is hashed. */
