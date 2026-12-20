@@ -54,13 +54,26 @@ function env_get(string $key, $default = '') {
   return $v;
 }
 
-/** True on a non-local deployment (APP_ENV=production wins over host detection). */
+/**
+ * True on a non-local deployment.
+ * Known local env names only allow non-prod when not contradicted by a non-local
+ * request; unknown/typo APP_ENV values fail closed as production (N11).
+ * When APP_ENV is unset, localhost/loopback Host headers also require a loopback
+ * REMOTE_ADDR so a spoofed Host: localhost header cannot disable prod mode (M6).
+ */
 function env_is_production(): bool {
   $env = strtolower(trim((string)env_get('APP_ENV', '')));
-  if ($env !== '') return in_array($env, ['production', 'prod', 'live'], true);
+  if ($env !== '') {
+    if (in_array($env, ['production', 'prod', 'live'], true)) return true;
+    if (!in_array($env, ['local', 'dev', 'development', 'test', 'testing'], true)) return true;
+    return false;
+  }
+  if (PHP_SAPI === 'cli') return false;
   $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
   $host = preg_replace('/:\d+$/', '', $host);
-  return $host !== '' && !in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true);
+  if (!in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true)) return true;
+  $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+  return !in_array($remote, ['127.0.0.1', '::1'], true);
 }
 
 /**
@@ -94,10 +107,20 @@ function portfolio_private_dir(string $name = ''): ?string {
     $realNorm = strtolower($realNorm);
   }
   if ($realNorm === $rootNorm || str_starts_with($realNorm, rtrim($rootNorm, '/') . '/')) return null;
+  // On Windows / builds without posix_geteuid(), POSIX owner/mode bits are unavailable;
+  // trust relies on the directory living outside the app root and being writable.
   if (function_exists('posix_geteuid')) {
     $owner = @fileowner($real);
     $perms = @fileperms($real);
-    if ($owner === false || $perms === false || $owner !== posix_geteuid() || ($perms & 0077) !== 0) return null;
+    if ($owner === false || $perms === false || $owner !== posix_geteuid()) return null;
+    if (($perms & 0077) !== 0) {
+      @chmod($real, 0700);
+      clearstatcache(true, $real);
+      $perms = @fileperms($real);
+      if ($perms === false) return null;
+    }
+    // Never allow group/world-writable dirs; InfinityFree/shared hosts may keep 0755.
+    if (($perms & 0022) !== 0) return null;
   }
   return is_writable($real) ? $real : null;
 }

@@ -499,6 +499,30 @@ function knowledge_index_write(array $payload): bool {
   return false;
 }
 
+function knowledge_index_assemble(array $chunks, array $vectors, string $model): ?array {
+  if (!$chunks || $model === '') return null;
+  $out = [];
+  foreach ($chunks as $i => $c) {
+    $v = $vectors[$i] ?? null;
+    if (!knowledge_valid_vector($v)) return null;
+    $out[] = [
+      'id' => (string)$c['id'],
+      'title' => (string)$c['title'],
+      'text' => (string)$c['text'],
+      'vector' => array_values(array_map('floatval', $v)),
+    ];
+  }
+  if (count($out) !== count($chunks)) return null;
+  return [
+    'version' => 1,
+    'embedding_model' => $model,
+    'embedding_dim' => KNOWLEDGE_EMBED_DIM,
+    'source_hash' => knowledge_source_hash($chunks, $model, KNOWLEDGE_EMBED_DIM),
+    'built_at' => gmdate('c'),
+    'chunks' => $out,
+  ];
+}
+
 function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null, ?float $deadline = null): ?array {
   if ($key === '') return null;
   if ($chunks === null) $chunks = knowledge_chunks($pdo);
@@ -509,26 +533,7 @@ function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null, ?f
   foreach ($chunks as $c) $texts[] = trim((string)$c['title'] . "\n" . (string)$c['text']);
   $vectors = knowledge_embed_documents($texts, $key, $model, $deadline);
   if (!$vectors) return null;
-  $out = [];
-  foreach ($chunks as $i => $c) {
-    $v = $vectors[$i] ?? null;
-    if (!knowledge_valid_vector($v)) continue;
-    $out[] = [
-      'id' => (string)$c['id'],
-      'title' => (string)$c['title'],
-      'text' => (string)$c['text'],
-      'vector' => array_values(array_map('floatval', $v)),
-    ];
-  }
-  if (!$out) return null;
-  return [
-    'version' => 1,
-    'embedding_model' => $model,
-    'embedding_dim' => KNOWLEDGE_EMBED_DIM,
-    'source_hash' => knowledge_source_hash($chunks, $model, KNOWLEDGE_EMBED_DIM),
-    'built_at' => gmdate('c'),
-    'chunks' => $out,
-  ];
+  return knowledge_index_assemble($chunks, $vectors, $model);
 }
 
 /** True when the DB connection is alive and the content tables can be read. */
@@ -565,23 +570,44 @@ function knowledge_index_current(?PDO $pdo, string $key, bool $force = false, bo
   $existing = knowledge_index_read();
   $existingValid = is_array($existing) && knowledge_index_valid($existing);
   // A DB outage must never rebuild the committed index from fallback content.
-  if (!$pdo) return $existingValid ? $existing : null;
+  if (!$pdo) {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
   // Empty-but-existing tables would replace real chunks with fallback content.
   if (!$force) {
-    if (!knowledge_db_has_content($pdo)) return $existingValid ? $existing : null;
+    if (!knowledge_db_has_content($pdo)) {
+      if ($existingValid) { $existing['stale'] = true; return $existing; }
+      return null;
+    }
   } elseif (!knowledge_db_ready($pdo)) {
-    return $existingValid ? $existing : null;
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
   }
   try { $chunks = knowledge_chunks($pdo); } catch (Throwable $ex) { $chunks = []; }
-  if (!$chunks) return $existingValid ? $existing : null;
+  if (!$chunks) {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
+
+  if (!$allowRebuild) {
+    if (!$existingValid) return null;
+    $existingHash = knowledge_source_hash($chunks, (string)$existing['embedding_model'], KNOWLEDGE_EMBED_DIM);
+    if (!hash_equals((string)$existing['source_hash'], $existingHash)) {
+      $existing['stale'] = true;
+    }
+    return $existing;
+  }
 
   $model = $key !== '' ? knowledge_embed_model($key) : '';
   if ($model === '' && $existingValid) $model = (string)$existing['embedding_model'];
   $hash = knowledge_source_hash($chunks, $model, KNOWLEDGE_EMBED_DIM);
   if ($existingValid && hash_equals((string)$existing['embedding_model'], $model)
       && hash_equals((string)$existing['source_hash'], $hash)) return $existing;
-  if ($key === '') return $existingValid ? $existing : null;
-  if (!$allowRebuild) return null;
+  if ($key === '') {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
 
   $dir = knowledge_data_dir();
   if (!is_dir($dir)) @mkdir($dir, 0775, true);

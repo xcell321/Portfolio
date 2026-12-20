@@ -33,6 +33,14 @@ function ensure_reaction_tables(?PDO $pdo): void {
   if (!$pdo) return;
   static $ready = false;
   if ($ready) return;
+  $flag = function_exists('portfolio_cache_file') ? portfolio_cache_file('reaction_schema_ready.flag') : null;
+  if ($flag !== null && is_file($flag)) {
+    $mtime = @filemtime($flag);
+    if (is_int($mtime) && $mtime <= time() && (time() - $mtime) < 3600) {
+      $ready = true;
+      return;
+    }
+  }
   // emoji columns are utf8mb4_bin: the default ci collation treats distinct emoji as equal
   $pdo->exec("CREATE TABLE IF NOT EXISTS reactions (
     emoji VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY,
@@ -54,6 +62,7 @@ function ensure_reaction_tables(?PDO $pdo): void {
   reaction_ensure_index($pdo, 'reaction_events', 'created_at');
   $ins = $pdo->prepare("INSERT IGNORE INTO reactions (emoji,total) VALUES (?,0)");
   foreach (reaction_set() as $r) { $ins->execute([$r['emoji']]); }
+  if ($flag !== null) @file_put_contents($flag, (string)time(), LOCK_EX);
   $ready = true;
 }
 
@@ -97,7 +106,7 @@ function react_counts(?PDO $pdo): array {
   } catch (Exception $ex) { return []; }
 }
 
-/** Presence count + reaction totals, cached briefly so each 5s poll is not 2 DB queries. */
+/** Presence count + reaction totals, cached briefly (10s) so polls avoid repeated full queries. */
 function react_poll_summary(PDO $pdo): array {
   $cache = function_exists('portfolio_cache_file') ? portfolio_cache_file('react_summary.json') : null;
   $now = time();
@@ -105,7 +114,7 @@ function react_poll_summary(PDO $pdo): array {
     $j = json_decode((string)@file_get_contents($cache), true);
     if (is_array($j) && isset($j['present'], $j['counts']) && is_array($j['counts'])) {
       $ts = (int)($j['ts'] ?? 0);
-      if ($ts > 0 && $ts <= $now && ($now - $ts) < 3) {
+      if ($ts > 0 && $ts <= $now && ($now - $ts) < 10) {
         return ['present' => max(1, (int)$j['present']), 'counts' => $j['counts']];
       }
     }
@@ -139,6 +148,10 @@ function react_send(?PDO $pdo, string $emoji, string $session): array {
     return ['ok' => true, 'id' => $id];
   } catch (Throwable $ex) {
     if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+    if (function_exists('portfolio_cache_file')) {
+      $flag = portfolio_cache_file('reaction_schema_ready.flag');
+      if ($flag !== null && is_file($flag)) @unlink($flag);
+    }
     return ['ok' => false];
   }
 }
@@ -180,6 +193,10 @@ function react_poll(?PDO $pdo, int $since, string $session): array {
       'counts' => $summary['counts'],
     ];
   } catch (Throwable $ex) {
+    if (function_exists('portfolio_cache_file')) {
+      $flag = portfolio_cache_file('reaction_schema_ready.flag');
+      if ($flag !== null && is_file($flag)) @unlink($flag);
+    }
     return ['ok' => false, 'events' => [], 'last' => $since, 'present' => 1, 'counts' => []];
   }
 }

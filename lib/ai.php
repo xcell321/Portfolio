@@ -144,6 +144,24 @@ function ai_system_prompt(?string $context = null): string {
   return $s;
 }
 
+function ai_sanitize_client_messages(array $msgs, int $limit = 20, int $maxChars = 4000): array {
+  $history = [];
+  foreach ($msgs as $m) {
+    if (!is_array($m)) continue;
+    $roleRaw = strtolower(trim((string)($m['role'] ?? 'user')));
+    // Never trust client-supplied system or assistant/model/ai turns; only user turns enter the prompt.
+    if ($roleRaw !== '' && $roleRaw !== 'user') continue;
+    $content = $m['content'] ?? null;
+    if (!is_string($content)) continue;
+    $text = trim($content);
+    if ($text === '') continue;
+    if (mb_strlen($text, 'UTF-8') > $maxChars) $text = mb_substr($text, 0, $maxChars, 'UTF-8');
+    $history[] = ['role' => 'user', 'content' => $text];
+  }
+  if (count($history) > $limit) $history = array_slice($history, -$limit);
+  return $history;
+}
+
 function ai_retrieve_context(string $question, string $key = ''): string {
   try {
     $question = trim($question);

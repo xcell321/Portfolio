@@ -207,6 +207,7 @@ function app_secret(): string {
   if (!@flock($lock, LOCK_EX)) { fclose($lock); return $s = ''; }
   try {
     if (is_file($file)) {
+      // On Windows / builds without posix_geteuid(), POSIX owner/mode bits are unavailable.
       $trusted = true;
       if (function_exists('posix_geteuid')) {
         $owner = @fileowner($file);

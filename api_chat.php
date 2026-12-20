@@ -30,24 +30,8 @@ if ($rawBody === null) {
 
 $in    = json_decode($rawBody, true);
 $msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] : [];
-$history = [];
-foreach ($msgs as $m) {
-  if (!is_array($m)) continue;
-  $roleRaw = strtolower(trim((string)($m['role'] ?? 'user')));
-  if ($roleRaw === 'system') continue;
-  $role = in_array($roleRaw, ['assistant', 'model', 'ai'], true) ? 'assistant' : 'user';
-  $content = $m['content'] ?? null;
-  if (!is_string($content)) continue;
-  $text = trim($content);
-  if ($text === '') continue;
-  if (mb_strlen($text, 'UTF-8') > 4000) $text = mb_substr($text, 0, 4000, 'UTF-8');
-  $history[] = ['role' => $role, 'content' => $text];
-}
-if (count($history) > 20) $history = array_slice($history, -20);
-$lastUser = '';
-for ($i = count($history) - 1; $i >= 0; $i--) {
-  if ($history[$i]['role'] === 'user') { $lastUser = $history[$i]['content']; break; }
-}
+$history = ai_sanitize_client_messages($msgs);
+$lastUser = $history ? $history[count($history) - 1]['content'] : '';
 if ($lastUser === '') {
   http_response_code(400);
   header('Content-Type: application/json');

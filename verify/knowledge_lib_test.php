@@ -62,5 +62,27 @@ t('empty_index_rejected', !knowledge_index_valid([
   'source_hash' => 'x', 'embedding_model' => 'm', 'chunks' => [],
 ]));
 
+// N2: partial vectors must not assemble or stamp source_hash
+$twoChunks = [
+  ['id' => 'c1', 'title' => 'T1', 'text' => 'Body 1'],
+  ['id' => 'c2', 'title' => 'T2', 'text' => 'Body 2'],
+];
+$fullVecs = [
+  array_fill(0, KNOWLEDGE_EMBED_DIM, 0.1),
+  array_fill(0, KNOWLEDGE_EMBED_DIM, 0.2),
+];
+$partialVecs = [
+  array_fill(0, KNOWLEDGE_EMBED_DIM, 0.1),
+];
+$assembledFull = knowledge_index_assemble($twoChunks, $fullVecs, 'gemini-embedding-001');
+t('n2_full_vectors_assemble', is_array($assembledFull) && count($assembledFull['chunks']) === 2 && !empty($assembledFull['source_hash']));
+t('n2_partial_vectors_rejected', knowledge_index_assemble($twoChunks, $partialVecs, 'gemini-embedding-001') === null);
+
+// N3: stale or DB-down web chat path serves existing valid index (degraded), never null
+$n3NoDb = knowledge_index_current(null, '', false, false);
+t('n3_db_down_serves_existing_index', is_array($n3NoDb) && !empty($n3NoDb['chunks']) && !empty($n3NoDb['stale']));
+$n3Web = knowledge_index_current($pdo, 'dummy-key', false, false);
+t('n3_web_chat_serves_existing_index', is_array($n3Web) && !empty($n3Web['chunks']));
+
 echo "$pass passed, $fail failed\n";
 exit($fail === 0 ? 0 : 1);

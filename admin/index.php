@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_ok()) {
       http_response_code(403);
       $error = 'Forbidden';
-    } elseif (!rate_limit('admin_login', 5, 900)) {
+    } elseif (!rate_limit('admin_login', 5, 900) || !global_rate_limit('admin_login_global', 30, 900)) {
       security_log('rate_limit', ['bucket' => 'admin_login']);
       http_response_code(429);
       $error = 'Too many tries. Wait 15 minutes.';
@@ -75,9 +75,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       exit;
     } else {
       security_log('admin_login_fail');
-      if (!global_rate_limit('admin_login_global', 30, 900)) {
-        security_log('admin_login_global_alert', ['window' => '15m']);
-      }
       http_response_code(401);
       $error = 'Wrong password';
     }
