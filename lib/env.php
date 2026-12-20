@@ -40,8 +40,9 @@ function env_load(?string $path = null): void {
     } else {
       $val = trim((string)preg_replace('/\s+[#;].*$/', '', $val));
     }
-    if (getenv($key) !== false && getenv($key) !== '') continue;
-    putenv($key . '=' . $val);
+    $real = getenv($key);
+    if (($real !== false && $real !== '') || (isset($_ENV[$key]) && $_ENV[$key] !== '') || (isset($_SERVER[$key]) && $_SERVER[$key] !== '')) continue;
+    if (function_exists('putenv')) @putenv($key . '=' . $val);
     $_ENV[$key] = $val;
     $_SERVER[$key] = $val;
   }
@@ -50,8 +51,10 @@ function env_load(?string $path = null): void {
 function env_get(string $key, $default = '') {
   env_load();
   $v = getenv($key);
-  if ($v === false || $v === '') return $default;
-  return $v;
+  if ($v !== false && $v !== '') return $v;
+  if (isset($_ENV[$key]) && $_ENV[$key] !== '') return (string)$_ENV[$key];
+  if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') return (string)$_SERVER[$key];
+  return $default;
 }
 
 /**
@@ -76,26 +79,7 @@ function env_is_production(): bool {
   return !in_array($remote, ['127.0.0.1', '::1'], true);
 }
 
-/**
- * Private writable storage outside the webroot (rate limits, logs, caches, secrets).
- * Override with PRIVATE_STORAGE_DIR; returns null when unavailable or inside the app root.
- */
-function portfolio_private_dir(string $name = ''): ?string {
-  static $base = null;
-  if ($base === null) {
-    $configured = trim((string)env_get('PRIVATE_STORAGE_DIR', ''));
-    // Production must never fall back to a predictable shared temp directory.
-    if ($configured === '' && env_is_production()) return null;
-    $base = $configured !== ''
-      ? rtrim($configured, "/\\")
-      : rtrim(sys_get_temp_dir(), "/\\") . DIRECTORY_SEPARATOR . 'portfolio_private';
-  }
-  $dir = $base;
-  if ($name !== '') {
-    $clean = preg_replace('/[^a-z0-9_-]/i', '', $name);
-    if ($clean === '') return null;
-    $dir .= DIRECTORY_SEPARATOR . $clean;
-  }
+function _portfolio_dir_usable(string $dir, bool $allowDataPrivate = false): ?string {
   if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) return null;
   $root = realpath(dirname(__DIR__));
   $real = realpath($dir);
@@ -106,9 +90,13 @@ function portfolio_private_dir(string $name = ''): ?string {
     $rootNorm = strtolower($rootNorm);
     $realNorm = strtolower($realNorm);
   }
-  if ($realNorm === $rootNorm || str_starts_with($realNorm, rtrim($rootNorm, '/') . '/')) return null;
+  $insideRoot = ($realNorm === $rootNorm || str_starts_with($realNorm, rtrim($rootNorm, '/') . '/'));
+  if ($insideRoot) {
+    $dataPriv = rtrim($rootNorm, '/') . '/data/.private_';
+    if (!$allowDataPrivate || !str_starts_with($realNorm, $dataPriv)) return null;
+  }
   // On Windows / builds without posix_geteuid(), POSIX owner/mode bits are unavailable;
-  // trust relies on the directory living outside the app root and being writable.
+  // trust relies on the directory living outside the app root (or in .htaccess-denied data/) and being writable.
   if (function_exists('posix_geteuid')) {
     $owner = @fileowner($real);
     $perms = @fileperms($real);
@@ -123,6 +111,52 @@ function portfolio_private_dir(string $name = ''): ?string {
     if (($perms & 0022) !== 0) return null;
   }
   return is_writable($real) ? $real : null;
+}
+
+/**
+ * Private writable storage outside the webroot (rate limits, logs, caches, secrets).
+ * Override with PRIVATE_STORAGE_DIR; in production falls back to an APP_SECRET-salted
+ * /tmp dir or .htaccess-denied data/.private_<hmac> when /tmp is blocked by open_basedir.
+ */
+function portfolio_private_dir(string $name = ''): ?string {
+  static $base = null;
+  static $allowData = false;
+  if ($base === null) {
+    $configured = trim((string)env_get('PRIVATE_STORAGE_DIR', ''));
+    if ($configured !== '') {
+      $base = rtrim($configured, "/\\");
+    } elseif (env_is_production()) {
+      $secret = trim((string)env_get('APP_SECRET', ''));
+      if (strlen($secret) < 32) return null;
+      $tag = substr(hash_hmac('sha256', dirname(__DIR__), $secret), 0, 16);
+      $tmpBase = rtrim(sys_get_temp_dir(), "/\\") . DIRECTORY_SEPARATOR . 'portfolio_private_' . $tag;
+      if (_portfolio_dir_usable($tmpBase, false) !== null) {
+        $base = $tmpBase;
+      } else {
+        $base = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . '.private_' . $tag;
+        $allowData = true;
+        if (_portfolio_dir_usable($base, true) !== null) {
+          $ht = $base . DIRECTORY_SEPARATOR . '.htaccess';
+          if (!is_file($ht)) @file_put_contents($ht, "Require all denied\nDeny from all\n");
+        }
+      }
+    } else {
+      $tmpBase = rtrim(sys_get_temp_dir(), "/\\") . DIRECTORY_SEPARATOR . 'portfolio_private';
+      if (_portfolio_dir_usable($tmpBase, false) !== null) {
+        $base = $tmpBase;
+      } else {
+        $base = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . '.private_local';
+        $allowData = true;
+      }
+    }
+  }
+  $dir = $base;
+  if ($name !== '') {
+    $clean = preg_replace('/[^a-z0-9_-]/i', '', $name);
+    if ($clean === '') return null;
+    $dir .= DIRECTORY_SEPARATOR . $clean;
+  }
+  return _portfolio_dir_usable($dir, $allowData);
 }
 
 /** Path to a named file in the private cache directory, or null when storage is unavailable. */

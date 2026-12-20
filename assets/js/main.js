@@ -1542,7 +1542,7 @@ function popSticker(ev){
   });
 })();
 // ---- AI chat ----
-// Streams from api_chat.php (Google Gemini). Fab peeks to an inline input on scroll,
+// Streams from assistant.php (Google Gemini / Groq). Fab peeks to an inline input on scroll,
 // overlay click closes, body locks while open, markdown + typing dots + error bubble.
 (function(){
   const W=document.getElementById('aiWidget');if(!W)return;
@@ -1609,15 +1609,17 @@ function popSticker(ev){
     msgs.scrollTop=msgs.scrollHeight;
   }
 
-  // Streams SSE deltas from api_chat.php. Falls back to a JSON error if not SSE.
+  // Streams SSE deltas from local assistant.php on localhost, or Vercel serverless in prod.
   const MAX_TURNS=20, MAX_STORED=60;
+  const IS_LOCAL_HOST=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+  const AI_ENDPOINT=IS_LOCAL_HOST?'assistant.php':(window.PORTFOLIO_AI_URL||'https://portfolio-ai-chatbot.vercel.app/api/assistant');
   async function askAI(payload,onDelta){
     const ctrl=new AbortController();
     let timer=0;
     const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),60000)};
     arm();
     try{
-      const r=await fetch('api_chat.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:payload}),signal:ctrl.signal});
+      const r=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:payload}),signal:ctrl.signal});
       if(!r.ok){
         let msg='The AI assistant is unavailable right now.';
         try{const j=await r.json();if(j&&j.error)msg=j.error;}catch(e){}

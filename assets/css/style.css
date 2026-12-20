@@ -868,11 +868,12 @@ a.pill:hover{text-decoration:none}
 .work-inline .il-bar{display:flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.06)}
 .work-inline .il-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.1)}
 .work-inline .il-screen{position:relative;aspect-ratio:16/10;overflow:hidden;background:#171717}
-.work-inline .il-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top}
+.work-inline .il-img{position:relative;display:block;width:100%;height:auto;animation:pan-y var(--pan-duration,18s) cubic-bezier(.45,0,.55,1) infinite alternate}
+.work-inline .il-frame:hover .il-img,.work-inline .il-frame:hover .pan{animation-play-state:paused}
 .work-inline .il-phone{position:absolute;bottom:-20px;right:12px;display:flex;align-items:center;justify-content:center;aspect-ratio:9/19.5;width:22%;overflow:hidden;border:3px solid #0a0a0a;border-radius:12px;background:#171717;color:var(--acc);box-shadow:0 16px 40px rgba(0,0,0,.7)}
 .work-inline .il-phone svg{width:28px;height:28px}
 .work-inline .il-phone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
-.work-inline .pan{height:100%;gap:12px;padding:16px;animation:none}
+.work-inline .pan{height:190%;gap:12px;padding:16px;animation-play-state:running}
 .work-inline .mock-h{font-size:18px}
 .work-inline .mock-cards span{height:44px}
 .phone{position:absolute;top:22%;right:-20px;aspect-ratio:9/19.5;width:19%;overflow:hidden;border:4px solid #0a0a0a;border-radius:18px;background:#171717;box-shadow:0 30px 60px rgba(0,0,0,.7);box-shadow:0 30px 60px rgba(0,0,0,.7)}
@@ -901,7 +902,7 @@ a.pill:hover{text-decoration:none}
   .work-inline{display:none}
 }
 @media(prefers-reduced-motion:reduce){
-  .pan,.shot-img{animation:none}
+  .pan,.shot-img,.work-inline .il-img,.dot::before{animation:none}
   .shot,.phone-shot,.work-item{transition:none}
 }
 
@@ -1118,7 +1119,6 @@ body[data-hero-active] .react-stack{pointer-events:none}
    The decoration that costs frames goes away; translucent surfaces get opaque instead,
    because a solid fill without blur behind it reads worse than the blur did. */
 html[data-low-end="true"] .orb{display:none}
-html[data-low-end="true"] .dot::before{animation:none}
 html[data-low-end="true"] .nav-in.scrolled{backdrop-filter:none;-webkit-backdrop-filter:none;background:#1a1a1a}
 html[data-low-end="true"] .pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.06)}
 html[data-low-end="true"] .onduty{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(0,0,0,.82)}

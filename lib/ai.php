@@ -20,13 +20,32 @@ function ai_provider(): string {
   return ai_env('GROQ_API_KEY') !== '' ? 'groq' : 'gemini';
 }
 
+function ai_provider_key(string $provider): string {
+  if ($provider === 'groq') return ai_env('GROQ_API_KEY');
+  if ($provider === 'gemini') return (string)env_get('GEMINI_API_KEY', env_get('AI_API_KEY', ''));
+  return '';
+}
+
 function ai_api_key(): string {
-  if (ai_provider() === 'groq') return ai_env('GROQ_API_KEY');
-  return (string)env_get('GEMINI_API_KEY', env_get('AI_API_KEY', ''));
+  return ai_provider_key(ai_provider());
+}
+
+function ai_provider_order(?string $primary = null): array {
+  $first = ($primary === 'groq' || $primary === 'gemini') ? $primary : ai_provider();
+  $second = $first === 'groq' ? 'gemini' : 'groq';
+  $order = [];
+  foreach ([$first, $second] as $p) {
+    if (ai_provider_key($p) !== '') $order[] = $p;
+  }
+  return $order;
 }
 
 function ai_groq_base(): string {
   return rtrim(ai_env('GROQ_API_BASE', 'https://api.groq.com/openai/v1'), '/');
+}
+
+function ai_gemini_base(): string {
+  return rtrim((string)env_get('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'), '/');
 }
 
 /** Read a cached model choice; rejects future timestamps and short-caches failed lookups. */
@@ -139,6 +158,7 @@ function ai_system_prompt(?string $context = null): string {
     $s .= "Grounding rules:\n";
     $s .= "- Facts about {$first} must come from the context above; if the context does not cover the question, say so plainly and suggest emailing {$email}.\n";
     $s .= "- Never invent projects, prices, availability, or credentials.\n";
+    $s .= "- Keep replies concise, helpful, and complete (finish your sentences).\n";
     $s .= "- Match the visitor's language (English or Bisaya).";
   }
   return $s;
@@ -215,7 +235,8 @@ function ai_model(string $key): string {
     if ($ch !== false) {
       curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 10,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT => 6,
         CURLOPT_HTTPHEADER => ['x-goog-api-key: ' . $key],
       ]);
       $res  = curl_exec($ch);
@@ -249,12 +270,12 @@ function ai_model(string $key): string {
 function ai_groq_model(string $key): string {
   $forced = trim(ai_env('GROQ_MODEL'));
   if ($forced !== '' && strtolower($forced) !== 'auto') return $forced;
-  $cached = ai_model_cache_get('ai_model_groq.json');
+  $cached = ai_model_cache_get('ai_model_groq_v2.json');
   if ($cached !== null) return (string)$cached['model'];
 
-  $lock = ai_model_refresh_lock('ai_model_groq');
+  $lock = ai_model_refresh_lock('ai_model_groq_v2');
   try {
-    $cached = ai_model_cache_get('ai_model_groq.json');
+    $cached = ai_model_cache_get('ai_model_groq_v2.json');
     if ($cached !== null) return (string)$cached['model'];
 
     $ids = [];
@@ -265,7 +286,8 @@ function ai_groq_model(string $key): string {
     if ($ch !== false) {
       curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 10,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT => 6,
         CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key],
       ]);
       $res  = curl_exec($ch);
@@ -285,14 +307,458 @@ function ai_groq_model(string $key): string {
     }
 
     $best = '';
-    foreach (['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'openai/gpt-120b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'] as $p) {
+    foreach (['llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'openai/gpt-120b'] as $p) {
       if (in_array($p, $ids, true)) { $best = $p; break; }
     }
     if ($best === '' && $ids) $best = $ids[0];
-    if ($best === '') $best = 'llama-3.3-70b-versatile';
-    ai_model_cache_put('ai_model_groq.json', $best, !$listed);
+    if ($best === '') $best = 'llama-3.1-8b-instant';
+    ai_model_cache_put('ai_model_groq_v2.json', $best, !$listed);
     return $best;
   } finally {
     ai_model_refresh_unlock($lock);
   }
+}
+
+function ai_split_model_list(string $raw): array {
+  $out = [];
+  foreach (explode(',', $raw) as $item) {
+    $m = preg_replace('#^models/#', '', trim($item));
+    if ($m !== '' && !in_array($m, $out, true)) $out[] = $m;
+  }
+  return $out;
+}
+
+function ai_gemini_models(string $key): array {
+  $models = [ai_model($key)];
+  $envList = ai_split_model_list((string)env_get('GEMINI_FALLBACK_MODELS', ''));
+  $defaults = $envList ?: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  foreach ($defaults as $m) {
+    if ($m !== '' && !in_array($m, $models, true)) $models[] = $m;
+  }
+  return $models;
+}
+
+function ai_groq_models(string $key): array {
+  $models = [ai_groq_model($key)];
+  $envList = ai_split_model_list(ai_env('GROQ_FALLBACK_MODELS'));
+  $defaults = $envList ?: ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
+  foreach ($defaults as $m) {
+    if ($m !== '' && !in_array($m, $models, true)) $models[] = $m;
+  }
+  return $models;
+}
+
+/** Build an ordered list of provider+model attempts across configured keys. */
+function ai_build_attempts(?string $primary = null, int $maxAttempts = 5): array {
+  $attempts = [];
+  foreach (ai_provider_order($primary) as $provider) {
+    $key = ai_provider_key($provider);
+    if ($key === '') continue;
+    $models = $provider === 'groq' ? ai_groq_models($key) : ai_gemini_models($key);
+    foreach ($models as $model) {
+      $attempts[] = ['provider' => $provider, 'key' => $key, 'model' => $model];
+      if (count($attempts) >= $maxAttempts) return $attempts;
+    }
+  }
+  return $attempts;
+}
+
+/** Strip secrets, tokens, URL query keys, and control characters before logging. */
+function ai_sanitize_log_text(string $text, array $secrets = [], int $maxLen = 300): string {
+  $s = str_replace(["\r", "\n", "\t"], ' ', $text);
+  $s = (string)preg_replace('/[\x00-\x1F\x7F]/', '', $s);
+  foreach ($secrets as $sec) {
+    if (is_string($sec) && $sec !== '') $s = str_replace($sec, '[REDACTED]', $s);
+  }
+  $s = (string)preg_replace('/(Bearer\s+)[A-Za-z0-9._\-]+/i', '$1[REDACTED]', $s);
+  $s = (string)preg_replace('/\b(AIza[0-9A-Za-z_\-]{10,}|gsk_[0-9A-Za-z_\-]{10,}|sk-[0-9A-Za-z_\-]{10,})/', '[REDACTED_KEY]', $s);
+  $s = (string)preg_replace('/([?&](?:key|api_key|token|secret)=)[^&\s]+/i', '$1[REDACTED]', $s);
+  $s = trim($s);
+  if (strlen($s) > $maxLen) $s = substr($s, 0, $maxLen) . '...';
+  return $s;
+}
+
+/** Safely log an AI failure event to private logs/ai_errors.log and PHP error_log. */
+function ai_log_failure(array $entry, array $secrets = [], ?string $logFile = null): void {
+  $safe = [
+    'ts'             => date('c'),
+    'provider'       => (string)($entry['provider'] ?? ''),
+    'model'          => (string)($entry['model'] ?? ''),
+    'attempt'        => (int)($entry['attempt'] ?? 0),
+    'reason'         => (string)($entry['reason'] ?? 'unknown'),
+    'http_code'      => (int)($entry['http_code'] ?? 0),
+    'curl_errno'     => (int)($entry['curl_errno'] ?? 0),
+    'curl_error'     => ai_sanitize_log_text((string)($entry['curl_error'] ?? ''), $secrets),
+    'upstream_error' => ai_sanitize_log_text((string)($entry['upstream_error'] ?? ''), $secrets),
+    'elapsed_ms'     => (int)($entry['elapsed_ms'] ?? 0),
+    'fallback_used'  => !empty($entry['fallback_used']),
+  ];
+  @error_log(sprintf(
+    '[portfolio][ai] provider=%s model=%s attempt=%d reason=%s http=%d errno=%d msg=%s',
+    $safe['provider'],
+    $safe['model'],
+    $safe['attempt'],
+    $safe['reason'],
+    $safe['http_code'],
+    $safe['curl_errno'],
+    $safe['upstream_error'] !== '' ? $safe['upstream_error'] : $safe['curl_error']
+  ));
+
+  $file = $logFile;
+  if ($file === null) {
+    $dir = function_exists('portfolio_private_dir') ? portfolio_private_dir('logs') : null;
+    if ($dir === null) return;
+    $file = $dir . '/ai_errors.log';
+  }
+  $line = json_encode($safe, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($line)) return;
+  $lockFile = dirname($file) . '/.ai_errors.lock';
+  $lock = @fopen($lockFile, 'c');
+  if ($lock) { @chmod($lockFile, 0600); @flock($lock, LOCK_EX); }
+  try {
+    if (is_file($file) && (int)@filesize($file) > 1048576) {
+      @unlink($file . '.1');
+      @rename($file, $file . '.1');
+      @chmod($file . '.1', 0600);
+    }
+    $fh = @fopen($file, 'ab');
+    if ($fh) {
+      @chmod($file, 0600);
+      @flock($fh, LOCK_EX);
+      @fwrite($fh, $line . "\n");
+      @fflush($fh);
+      @flock($fh, LOCK_UN);
+      fclose($fh);
+    }
+  } finally {
+    if (is_resource($lock)) { @flock($lock, LOCK_UN); fclose($lock); }
+  }
+}
+
+/** Extract an upstream error message from a JSON or plain-text error body. */
+function ai_extract_error_message(string $raw): string {
+  $raw = trim($raw);
+  if ($raw === '') return '';
+  $j = json_decode($raw, true);
+  if (is_array($j)) {
+    if (isset($j[0]) && is_array($j[0])) $j = $j[0];
+    if (isset($j['error']['message']) && is_string($j['error']['message'])) return $j['error']['message'];
+    if (isset($j['error']) && is_string($j['error'])) return $j['error'];
+    if (isset($j['message']) && is_string($j['message'])) return $j['message'];
+  }
+  return $raw;
+}
+
+/** Classify a failed stream attempt to drive retry, model fallback, and provider skip decisions. */
+function ai_classify_failure(array $res): array {
+  $code = (int)($res['http_code'] ?? 0);
+  $errno = (int)($res['curl_errno'] ?? 0);
+  $msg = (string)($res['upstream_error'] ?? '');
+  $cerr = (string)($res['curl_error'] ?? '');
+  $sawText = !empty($res['saw_text']);
+  $m = strtolower($msg . ' ' . $cerr);
+
+  if ($sawText) {
+    return [
+      'retryable' => false,
+      'retry_same' => false,
+      'skip_provider' => false,
+      'reason' => 'midstream_interrupted',
+      'user_error' => 'The assistant response was interrupted. Please try again.',
+    ];
+  }
+  if ($code === 401 || $code === 403 || str_contains($m, 'invalid api key') || str_contains($m, 'api_key_invalid') || str_contains($m, 'incorrect api key')) {
+    return [
+      'retryable' => true,
+      'retry_same' => false,
+      'skip_provider' => true,
+      'reason' => 'auth_error',
+      'user_error' => ai_map_error($code ?: 401, $msg),
+    ];
+  }
+  if ($code === 429 || str_contains($m, 'quota') || str_contains($m, 'rate limit') || str_contains($m, 'rate_limit')) {
+    return [
+      'retryable' => true,
+      'retry_same' => false,
+      'skip_provider' => false,
+      'reason' => 'rate_limited',
+      'user_error' => ai_map_error(429, $msg),
+    ];
+  }
+  if ($code === 404 || ($code === 400 && (str_contains($m, 'model') || str_contains($m, 'decommissioned') || str_contains($m, 'not found') || str_contains($m, 'unsupported')))) {
+    return [
+      'retryable' => true,
+      'retry_same' => false,
+      'skip_provider' => false,
+      'reason' => 'model_unavailable',
+      'user_error' => 'The AI assistant is unavailable right now.',
+    ];
+  }
+  if ($errno !== 0 || $code === 408 || $code >= 500) {
+    $isTimeout = ($errno === 28 || $code === 408 || $code === 504 || str_contains($m, 'timed out'));
+    return [
+      'retryable' => true,
+      'retry_same' => true,
+      'skip_provider' => false,
+      'reason' => $isTimeout ? 'timeout' : ($errno !== 0 ? 'curl_error' : 'http_5xx'),
+      'user_error' => $isTimeout ? 'The assistant took too long to respond. Please try again.' : ai_map_error($code, $msg),
+    ];
+  }
+  if ($code >= 300) {
+    return [
+      'retryable' => $code === 400,
+      'retry_same' => false,
+      'skip_provider' => false,
+      'reason' => 'http_error',
+      'user_error' => ai_map_error($code, $msg),
+    ];
+  }
+  if (!empty($res['stream_error'])) {
+    return [
+      'retryable' => true,
+      'retry_same' => false,
+      'skip_provider' => false,
+      'reason' => 'stream_error',
+      'user_error' => ai_map_error(0, $msg),
+    ];
+  }
+  return [
+    'retryable' => true,
+    'retry_same' => false,
+    'skip_provider' => false,
+    'reason' => 'empty_response',
+    'user_error' => 'The AI assistant returned an empty response.',
+  ];
+}
+
+/** Compute per-attempt cURL timeouts bounded by remaining request budget, or null if exhausted. */
+function ai_attempt_timeouts(float $deadline, int $connectCap = 6, int $lowSpeedCap = 15, int $totalCap = 25): ?array {
+  $rem = (int)floor($deadline - microtime(true));
+  if ($rem < 3) return null;
+  return [
+    'connect'   => max(2, min($connectCap, $rem)),
+    'low_speed' => max(3, min($lowSpeedCap, $rem)),
+    'total'     => max(3, min($totalCap, $rem)),
+  ];
+}
+
+function ai_build_request(string $provider, string $key, string $model, string $system, array $history): ?array {
+  if ($provider === 'groq') {
+    $chatMessages = [['role' => 'system', 'content' => $system]];
+    foreach ($history as $h) {
+      $chatMessages[] = ['role' => $h['role'], 'content' => $h['content']];
+    }
+    $body = json_encode([
+      'model'       => $model,
+      'messages'    => $chatMessages,
+      'temperature' => 0.4,
+      'max_tokens'  => 650,
+      'stream'      => true,
+    ], JSON_INVALID_UTF8_SUBSTITUTE);
+    if (!is_string($body)) return null;
+    return [
+      'url'     => ai_groq_base() . '/chat/completions',
+      'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
+      'body'    => $body,
+    ];
+  }
+  $contents = array_map(
+    fn(array $h) => ['role' => $h['role'] === 'assistant' ? 'model' : 'user', 'parts' => [['text' => $h['content']]]],
+    $history
+  );
+  $body = json_encode([
+    'systemInstruction' => ['parts' => [['text' => $system]]],
+    'contents'          => $contents,
+    'generationConfig'  => ['temperature' => 0.4, 'maxOutputTokens' => 650],
+  ], JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($body)) return null;
+  return [
+    'url'     => ai_gemini_base() . '/models/' . $model . ':streamGenerateContent?alt=sse',
+    'headers' => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
+    'body'    => $body,
+  ];
+}
+
+function ai_curl_stream(string $provider, array $req, callable $onText, array $timeouts, callable $isAborted): array {
+  $ch = function_exists('curl_init') ? curl_init($req['url']) : false;
+  if ($ch === false) {
+    return ['ok' => false, 'http_code' => 0, 'curl_errno' => -1, 'curl_error' => 'curl_init failed', 'saw_text' => false, 'stream_error' => false, 'upstream_error' => ''];
+  }
+  $buf = '';
+  $rawErr = '';
+  $sawText = false;
+  $streamError = false;
+  $upstreamErr = '';
+
+  $processSseLine = static function (string $line) use (&$sawText, &$streamError, &$upstreamErr, $provider, $onText): bool {
+    $line = trim($line);
+    if ($line === '' || strncmp($line, 'data:', 5) !== 0) return true;
+    $data = trim(substr($line, 5));
+    if ($data === '' || $data === '[DONE]') return true;
+    $j = json_decode($data, true);
+    if (!is_array($j)) return true;
+    if (isset($j['error'])) {
+      $upstreamErr = is_array($j['error']) ? (string)($j['error']['message'] ?? '') : (string)$j['error'];
+      $streamError = true;
+      return false;
+    }
+    $t = '';
+    if ($provider === 'groq') {
+      $t = (string)($j['choices'][0]['delta']['content'] ?? '');
+    } else {
+      $parts = $j['candidates'][0]['content']['parts'] ?? [];
+      if (is_array($parts)) {
+        foreach ($parts as $part) {
+          if (is_array($part) && isset($part['text']) && is_string($part['text'])) $t .= $part['text'];
+        }
+      }
+    }
+    if ($t !== '') { $sawText = true; $onText($t); }
+    return true;
+  };
+
+  curl_setopt_array($ch, [
+    CURLOPT_POST            => true,
+    CURLOPT_HTTPHEADER      => $req['headers'],
+    CURLOPT_POSTFIELDS      => $req['body'],
+    CURLOPT_TIMEOUT         => $timeouts['total'],
+    CURLOPT_CONNECTTIMEOUT  => $timeouts['connect'],
+    CURLOPT_LOW_SPEED_LIMIT => 1,
+    CURLOPT_LOW_SPEED_TIME  => $timeouts['low_speed'],
+    CURLOPT_WRITEFUNCTION   => function ($ch, $chunk) use (&$buf, &$rawErr, &$sawText, $processSseLine, $isAborted) {
+      if ($isAborted()) return -1;
+      if (!$sawText && strlen($rawErr) < 2048) {
+        $rawErr .= substr($chunk, 0, 2048 - strlen($rawErr));
+      }
+      $buf .= $chunk;
+      while (($pos = strpos($buf, "\n")) !== false) {
+        if ($isAborted()) return -1;
+        $line = substr($buf, 0, $pos);
+        $buf  = substr($buf, $pos + 1);
+        if (!$processSseLine($line)) return -1;
+      }
+      return strlen($chunk);
+    },
+  ]);
+
+  $ok    = curl_exec($ch);
+  $code  = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+  $errno = (int)curl_errno($ch);
+  $cerr  = (string)curl_error($ch);
+  curl_close($ch);
+
+  if ($buf !== '' && !$streamError && !$isAborted()) {
+    $processSseLine($buf);
+  }
+  if ($upstreamErr === '' && $code >= 400 && $rawErr !== '') {
+    $upstreamErr = ai_extract_error_message($rawErr);
+  }
+  return [
+    'ok'             => $ok !== false,
+    'http_code'      => $code,
+    'curl_errno'     => $errno,
+    'curl_error'     => $cerr,
+    'saw_text'       => $sawText,
+    'stream_error'   => $streamError,
+    'upstream_error' => $upstreamErr,
+  ];
+}
+
+/**
+ * Stream chat with retry, model/provider fallback, time budget, and safe failure logging.
+ * Returns ['ok' => bool, 'error' => string, 'provider' => string, 'model' => string, 'attempts' => int].
+ */
+function ai_stream_chat(array $attempts, string $system, array $history, callable $onText, ?callable $onKeepAlive = null, ?callable $transport = null, array $opts = []): array {
+  $budget = (int)($opts['budget_seconds'] ?? (int)env_get('AI_TOTAL_BUDGET_SECONDS', 45));
+  $budget = max(5, min(90, $budget));
+  $deadline = microtime(true) + $budget;
+  $backoffMs = (int)($opts['backoff_ms'] ?? 200);
+  $logFile = $opts['log_file'] ?? null;
+  $isAborted = $opts['is_aborted'] ?? static fn(): bool => (PHP_SAPI !== 'cli' && function_exists('connection_aborted') && connection_aborted() !== 0);
+
+  $secrets = [];
+  foreach ($attempts as $a) {
+    if (!empty($a['key']) && is_string($a['key'])) $secrets[] = $a['key'];
+  }
+  $secrets = array_values(array_unique($secrets));
+
+  $attemptNum = 0;
+  $lastError = 'The AI assistant is unavailable right now.';
+  $skipProviders = [];
+  $totalPlanned = count($attempts);
+
+  foreach ($attempts as $idx => $cand) {
+    $provider = (string)($cand['provider'] ?? '');
+    $key      = (string)($cand['key'] ?? '');
+    $model    = (string)($cand['model'] ?? '');
+    if ($provider === '' || $key === '' || $model === '') continue;
+    if (!empty($skipProviders[$provider])) continue;
+
+    $req = ai_build_request($provider, $key, $model, $system, $history);
+    if ($req === null) {
+      ai_log_failure(['provider' => $provider, 'model' => $model, 'attempt' => $attemptNum + 1, 'reason' => 'encode_error'], $secrets, $logFile);
+      continue;
+    }
+
+    for ($try = 0; $try < 2; $try++) {
+      if ($isAborted()) {
+        return ['ok' => false, 'error' => '', 'provider' => $provider, 'model' => $model, 'attempts' => $attemptNum];
+      }
+      $timeouts = ai_attempt_timeouts($deadline);
+      if ($timeouts === null) {
+        ai_log_failure([
+          'provider' => $provider,
+          'model' => $model,
+          'attempt' => $attemptNum + 1,
+          'reason' => 'budget_exhausted',
+          'fallback_used' => $attemptNum > 0,
+        ], $secrets, $logFile);
+        return ['ok' => false, 'error' => $lastError, 'provider' => $provider, 'model' => $model, 'attempts' => $attemptNum];
+      }
+
+      if ($attemptNum > 0 && $onKeepAlive !== null) $onKeepAlive();
+      $attemptNum++;
+      $t0 = microtime(true);
+      $res = $transport !== null
+        ? $transport($provider, $model, $req, $timeouts, $onText, $isAborted)
+        : ai_curl_stream($provider, $req, $onText, $timeouts, $isAborted);
+      $elapsedMs = (int)round((microtime(true) - $t0) * 1000);
+
+      if (!empty($res['saw_text']) && empty($res['stream_error']) && ((int)($res['http_code'] ?? 200)) < 400 && !empty($res['ok'])) {
+        return ['ok' => true, 'error' => '', 'provider' => $provider, 'model' => $model, 'attempts' => $attemptNum];
+      }
+
+      $cls = ai_classify_failure($res);
+      $lastError = $cls['user_error'];
+      ai_log_failure([
+        'provider'       => $provider,
+        'model'          => $model,
+        'attempt'        => $attemptNum,
+        'reason'         => $cls['reason'],
+        'http_code'      => (int)($res['http_code'] ?? 0),
+        'curl_errno'     => (int)($res['curl_errno'] ?? 0),
+        'curl_error'     => (string)($res['curl_error'] ?? ''),
+        'upstream_error' => (string)($res['upstream_error'] ?? ''),
+        'elapsed_ms'     => $elapsedMs,
+        'fallback_used'  => $attemptNum > 1 || ($idx + 1 < $totalPlanned),
+      ], $secrets, $logFile);
+
+      if (!$cls['retryable']) {
+        return ['ok' => false, 'error' => $lastError, 'provider' => $provider, 'model' => $model, 'attempts' => $attemptNum];
+      }
+      if ($cls['skip_provider']) {
+        $skipProviders[$provider] = true;
+        break;
+      }
+      $rem = $deadline - microtime(true);
+      if ($try === 0 && $cls['retry_same'] && $rem >= 10.0) {
+        if ($backoffMs > 0) usleep($backoffMs * 1000);
+        continue;
+      }
+      if ($backoffMs > 0 && $rem >= 3.0) usleep(min($backoffMs, 150) * 1000);
+      break;
+    }
+  }
+
+  return ['ok' => false, 'error' => $lastError, 'provider' => '', 'model' => '', 'attempts' => $attemptNum];
 }

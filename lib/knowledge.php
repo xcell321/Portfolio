@@ -10,7 +10,7 @@ require_once __DIR__ . '/content.php';
 const KNOWLEDGE_EMBED_DIM = 768;
 // Gemini embeddings place relevant paraphrases around 0.65-0.85 and unrelated text near 0.2-0.5.
 const KNOWLEDGE_MIN_SIMILARITY = 0.60;
-const KNOWLEDGE_TOP_K = 4;
+const KNOWLEDGE_TOP_K = 3;
 // Bounds for inline rebuilds triggered by a visitor chat request.
 const KNOWLEDGE_WEB_BUILD_DEADLINE = 15.0;
 const KNOWLEDGE_SEQUENTIAL_FALLBACK_MAX = 5;
@@ -439,7 +439,21 @@ function knowledge_embed_documents(array $texts, string $key, ?string $model = n
 function knowledge_embed_query(string $text, string $key, string $model): ?array {
   $text = trim($text);
   if ($text === '' || $key === '' || $model === '') return null;
-  return knowledge_embed_single($text, 'RETRIEVAL_QUERY', $model, $key, 8);
+  $cache = function_exists('portfolio_cache_file')
+    ? portfolio_cache_file('qembed_' . hash('sha256', $model . '|' . strtolower($text)) . '.json')
+    : null;
+  $now = time();
+  if ($cache !== null && is_file($cache)) {
+    $j = json_decode((string)@file_get_contents($cache), true);
+    if (is_array($j) && (int)($j['ts'] ?? 0) > $now - 86400 && knowledge_valid_vector($j['v'] ?? null)) {
+      return $j['v'];
+    }
+  }
+  $v = knowledge_embed_single($text, 'RETRIEVAL_QUERY', $model, $key, 8);
+  if (is_array($v) && $cache !== null) {
+    @file_put_contents($cache, json_encode(['ts' => $now, 'v' => $v]), LOCK_EX);
+  }
+  return $v;
 }
 
 function knowledge_index_path(): string {

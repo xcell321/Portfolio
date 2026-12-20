@@ -71,6 +71,7 @@ $mock = function (array $p, string $ic, int $dur): string {
         $sl   = $slug((string)$p['title']);
         $img  = $safeImg((string)($p['image'] ?? ''));
         $has  = $img !== '';
+        [$ilPanVal, $ilPanDur] = $has ? $pan($img) : ['', ''];
         $mob  = $safeImg((string)($p['image_mobile'] ?? ''));
         $hm   = $mob !== '';
         $dur  = 12 + $i * 3; ?>
@@ -81,7 +82,7 @@ $mock = function (array $p, string $ic, int $dur): string {
             <div class="il-bar"></div>
             <div class="il-screen">
               <?php if ($has): ?>
-              <img class="il-img" src="<?=e($img)?>" alt="<?=e($p['title'])?> preview" loading="lazy" decoding="async">
+              <img class="il-img" src="<?=e($img)?>" alt="<?=e($p['title'])?> preview" loading="lazy" decoding="async"<?=($ilPanVal !== '' ? ' style="--pan:'.$ilPanVal.';--pan-duration:'.$ilPanDur.'"' : '')?>>
               <?php else: ?><?=$mock($p, $ic, $dur)?><?php endif; ?>
             </div>
           </div>

@@ -51,5 +51,35 @@ try {
 $afterIds = array_map('intval', $pdo->query('SELECT id FROM guestbook ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
 t('rollback_restores_existing', $afterIds === $beforeIds);
 
+// env_get falls back to $_ENV and $_SERVER when getenv() is empty (e.g. putenv disabled)
+$_ENV['TEST_ENV_ONLY'] = 'from_env';
+t('env_get_falls_back_to_env', env_get('TEST_ENV_ONLY') === 'from_env');
+unset($_ENV['TEST_ENV_ONLY']);
+$_SERVER['TEST_SERVER_ONLY'] = 'from_server';
+t('env_get_falls_back_to_server', env_get('TEST_SERVER_ONLY') === 'from_server');
+unset($_SERVER['TEST_SERVER_ONLY']);
+
+// db_config reads DB_* via env_get() even when only $_ENV/$_SERVER is populated
+$origPort = getenv('DB_PORT');
+if ($origPort === false || $origPort === '') {
+  $_ENV['DB_PORT'] = '3307';
+  $cfg = db_config();
+  t('db_config_uses_env_get_fallback', ($cfg['port'] ?? '') === '3307');
+  unset($_ENV['DB_PORT']);
+} else {
+  t('db_config_uses_env_get_fallback', (db_config()['port'] ?? '') === $origPort);
+}
+
+// client_ip ignores X-Forwarded-For unless REMOTE_ADDR is in TRUSTED_PROXIES
+$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.2';
+$_ENV['TRUSTED_PROXIES'] = '';
+t('client_ip_ignores_untrusted_xff', client_ip() === '203.0.113.10');
+$_ENV['TRUSTED_PROXIES'] = '203.0.113.0/24';
+t('client_ip_honors_trusted_xff', client_ip() === '198.51.100.2');
+unset($_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_ENV['TRUSTED_PROXIES']);
+t('private_rate_dir_writable', ($rd = portfolio_private_dir('rate')) !== null && is_writable($rd));
+t('private_data_fallback_rejects_arbitrary_root', _portfolio_dir_usable(dirname(__DIR__) . '/lib', true) === null);
+
 echo "$pass passed, $fail failed\n";
 exit($fail === 0 ? 0 : 1);

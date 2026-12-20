@@ -9,7 +9,7 @@
         <span class="contact-live" aria-hidden="true"></span>
         <span><?=e(token('contact.avail'))?></span>
         <span class="contact-avail-sep" aria-hidden="true">&middot;</span>
-        <span class="contact-now"><span id="contactClock">--:--</span><span><?=e(token('contact.now'))?><?=icon('rocket',13)?></span></span>
+        <span class="contact-now"><span id="contactClock"><?=e($clockNow ?? (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('g:i A'))?></span><span><?=e(token('contact.now'))?><?=icon('rocket',13)?></span></span>
       </p>
       <ul class="contact-list">
         <li class="contact-row">

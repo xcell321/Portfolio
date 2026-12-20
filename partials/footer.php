@@ -143,7 +143,7 @@ window.PAL_ICONS=<?=$palIconsJson?>;
 window.AI_ICONS={open:<?=$aiOpen?>,send:<?=$aiSend?>,close:<?=$aiClose?>};
 </script>
 <script src="assets/js/vendor/lenis.min.js?v=20261019a"></script>
-<script src="assets/js/main.js?v=20261218a"></script>
+<script src="assets/js/main.js?v=20261220b"></script>
 <script>
 // stub so the nav hand button doesn't ReferenceError while the ES module loads
 window.toggleHandTracking = window.toggleHandTracking || function () {

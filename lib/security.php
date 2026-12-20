@@ -69,11 +69,32 @@ function rate_limit_subject(string $bucket, string $subject, int $max, int $wind
 }
 
 /**
+ * Resolve the client IP, honoring X-Forwarded-For / CF-Connecting-IP only when
+ * REMOTE_ADDR is in TRUSTED_PROXIES (never trust spoofed headers directly).
+ */
+function client_ip(): string {
+  $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+  $trusted = function_exists('is_trusted_proxy') && is_trusted_proxy();
+  if ($trusted) {
+    $cf = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) return $cf;
+    $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if ($xff !== '') {
+      foreach (explode(',', $xff) as $part) {
+        $ip = trim($part);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
+      }
+    }
+  }
+  return ($remote !== '' && filter_var($remote, FILTER_VALIDATE_IP)) ? $remote : 'unknown';
+}
+
+/**
  * File-based rate limit. Returns true while under $max hits per $window seconds.
  * Keyed by bucket + client IP.
  */
 function rate_limit(string $bucket, int $max, int $window): bool {
-  return rate_limit_subject($bucket, (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), $max, $window);
+  return rate_limit_subject($bucket, client_ip(), $max, $window);
 }
 
 /**
