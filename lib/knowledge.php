@@ -282,8 +282,8 @@ function knowledge_embed_model(string $key): string {
   if ($forced !== '' && strtolower($forced) !== 'auto') {
     return (string)preg_replace('#^models/#', '', $forced);
   }
-  $cache = sys_get_temp_dir() . '/portfolio_ai_embed_model.json';
-  if (is_file($cache)) {
+  $cache = portfolio_cache_file('ai_embed_model.json');
+  if ($cache !== null && is_file($cache)) {
     $j = json_decode((string)@file_get_contents($cache), true);
     if (is_array($j) && !empty($j['model']) && (time() - (int)($j['ts'] ?? 0)) < 86400) {
       return (string)$j['model'];
@@ -309,8 +309,8 @@ function knowledge_embed_model(string $key): string {
     }
   }
   if ($best === '') $best = 'gemini-embedding-001';
-  if ($best !== 'gemini-embedding-001') {
-    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]));
+  if ($best !== 'gemini-embedding-001' && $cache !== null) {
+    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]), LOCK_EX);
   }
   return $best;
 }
@@ -402,13 +402,15 @@ function knowledge_index_valid(array $j): bool {
 }
 
 function knowledge_index_write(array $payload): bool {
+  if (!knowledge_index_valid($payload)) return false;
   $dir = knowledge_data_dir();
   if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return false;
   if (!is_writable($dir)) return false;
   $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
   if (!is_string($json)) return false;
   $path = knowledge_index_path();
-  $tmp = $dir . '/.knowledge_index.' . getmypid() . '.tmp';
+  try { $suffix = bin2hex(random_bytes(4)); } catch (Throwable $e) { $suffix = (string)mt_rand(); }
+  $tmp = $dir . '/.knowledge_index.' . getmypid() . '.' . $suffix . '.tmp';
   if (@file_put_contents($tmp, $json, LOCK_EX) === false) return false;
   if (@rename($tmp, $path)) return true;
   $ok = @file_put_contents($path, $json, LOCK_EX) !== false;
@@ -445,33 +447,65 @@ function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null): ?
   ];
 }
 
+/** True when the DB connection is alive and the content tables can be read. */
+function knowledge_db_ready(PDO $pdo): bool {
+  try {
+    foreach (['projects', 'timeline', 'certificates'] as $table) {
+      $pdo->query("SELECT 1 FROM `{$table}` LIMIT 1")->fetchColumn();
+    }
+    return true;
+  } catch (Throwable $ex) {
+    return false;
+  }
+}
+
 function knowledge_index_current(?PDO $pdo, string $key): ?array {
   $existing = knowledge_index_read();
-  if (!is_array($existing)) return null;
-  $chunks = knowledge_chunks($pdo);
-  $existingValid = knowledge_index_valid($existing);
+  $existingValid = is_array($existing) && knowledge_index_valid($existing);
+  // A DB outage must never rebuild the committed index from fallback content.
+  if (!$pdo || !knowledge_db_ready($pdo)) return $existingValid ? $existing : null;
+  try { $chunks = knowledge_chunks($pdo); } catch (Throwable $ex) { $chunks = []; }
+  if (!$chunks) return $existingValid ? $existing : null;
   $hash = knowledge_source_hash($chunks);
-  if ($existingValid && ($existing['source_hash'] ?? '') === $hash) return $existing;
-  if ($key === '' || !$chunks) return $existingValid ? $existing : null;
+  if ($existingValid && hash_equals((string)($existing['source_hash'] ?? ''), $hash)) return $existing;
+  if ($key === '') return $existingValid ? $existing : null;
 
   $dir = knowledge_data_dir();
   if (!is_dir($dir)) @mkdir($dir, 0775, true);
   if (!is_dir($dir) || !is_writable($dir)) return $existingValid ? $existing : null;
 
-  $cool = sys_get_temp_dir() . '/portfolio_knowledge_refresh_' . substr(md5(__DIR__), 0, 8) . '.json';
-  if (is_file($cool)) {
-    $c = json_decode((string)@file_get_contents($cool), true);
-    if (is_array($c) && ($c['hash'] ?? '') === $hash && (int)($c['until'] ?? 0) > time()) {
-      return $existingValid ? $existing : null;
+  $lockFile = portfolio_cache_file('knowledge_refresh.lock');
+  if ($lockFile === null) return $existingValid ? $existing : null;
+  $lock = @fopen($lockFile, 'c');
+  if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
+    if ($lock) fclose($lock);
+    return $existingValid ? $existing : null;
+  }
+
+  try {
+    // Another request may have rebuilt or self-healed the index while we waited.
+    $current = knowledge_index_read();
+    $currentValid = is_array($current) && knowledge_index_valid($current);
+    if ($currentValid && hash_equals((string)($current['source_hash'] ?? ''), $hash)) return $current;
+
+    $cool = portfolio_cache_file('knowledge_refresh_' . substr(md5(__DIR__), 0, 8) . '.json');
+    if ($cool !== null && is_file($cool)) {
+      $c = json_decode((string)@file_get_contents($cool), true);
+      if (is_array($c) && ($c['hash'] ?? '') === $hash && (int)($c['until'] ?? 0) > time()) {
+        return $currentValid ? $current : null;
+      }
     }
+    $built = knowledge_index_build($pdo, $key, $chunks);
+    if (is_array($built) && knowledge_index_write($built)) {
+      if ($cool !== null) @unlink($cool);
+      return $built;
+    }
+    if ($cool !== null) @file_put_contents($cool, json_encode(['hash' => $hash, 'until' => time() + 300]), LOCK_EX);
+    return $currentValid ? $current : null;
+  } finally {
+    @flock($lock, LOCK_UN);
+    fclose($lock);
   }
-  $built = knowledge_index_build($pdo, $key, $chunks);
-  if (is_array($built) && knowledge_index_write($built)) {
-    @unlink($cool);
-    return $built;
-  }
-  @file_put_contents($cool, json_encode(['hash' => $hash, 'until' => time() + 300]), LOCK_EX);
-  return $existingValid ? $existing : null;
 }
 
 function knowledge_cosine(array $a, array $b): float {

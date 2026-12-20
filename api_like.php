@@ -12,7 +12,15 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method !== 'GET' && !same_origin_post()) {
   security_log('csrf_fail', ['api' => 'like']);
   http_response_code(403);
-  echo json_encode(['ok' => false]);
+  echo json_encode(['ok' => false, 'error' => 'Could not save your like. Please refresh and try again.']);
+  exit;
+}
+
+if (!rate_limit('like_ip', 120, 60)
+    || !rate_limit_subject('like_identity', like_identity(), 60, 60)) {
+  security_log('rate_limit', ['bucket' => 'like']);
+  http_response_code(429);
+  echo json_encode(['ok' => false, 'error' => 'Too many requests. Please wait a moment.']);
   exit;
 }
 
@@ -24,15 +32,21 @@ if ($method === 'GET') {
 
 // POST: read the action (like|unlike|toggle), default toggle
 $action = 'toggle';
-$raw = file_get_contents('php://input');
-if ($raw) {
+$raw = request_body_raw(4096);
+if ($raw === null) {
+  http_response_code(413);
+  echo json_encode(['ok' => false, 'error' => 'Request body too large.']);
+  exit;
+}
+if ($raw !== '') {
   $j = json_decode($raw, true);
-  if (!empty($j['action']) && in_array($j['action'], ['like', 'unlike', 'toggle'], true)) {
+  if (is_array($j) && is_string($j['action'] ?? null) && in_array($j['action'], ['like', 'unlike', 'toggle'], true)) {
     $action = $j['action'];
   }
 }
-if (!empty($_POST['action']) && in_array($_POST['action'], ['like', 'unlike', 'toggle'], true)) {
-  $action = $_POST['action'];
+$postAction = post_string('action');
+if ($postAction !== null && in_array($postAction, ['like', 'unlike', 'toggle'], true)) {
+  $action = $postAction;
 }
 
 echo json_encode(toggle_like($pdo, $action));

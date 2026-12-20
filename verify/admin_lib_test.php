@@ -17,29 +17,21 @@ function t(string $name, bool $cond): void {
   else { $fail++; echo "FAIL  $name\n"; }
 }
 
-$fixture = ['first' => 'Test', 'last' => 'User', 'middle' => 'Mid', 'likes' => 'Chess'];
-$fixtureBlob = admin_answers_blob($fixture);
 $beforeIds = array_map('intval', $pdo->query('SELECT id FROM guestbook ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+
+$testPassword = 'correct horse battery staple';
+$testHash = password_hash($testPassword, PASSWORD_DEFAULT);
+putenv('ADMIN_PASSWORD_HASH=' . $testHash);
+t('password_exact_true', admin_verify_password($testPassword) === true);
+t('password_wrong_false', admin_verify_password('not the password') === false);
+putenv('ADMIN_PASSWORD_HASH=not-a-valid-hash');
+t('password_malformed_false', admin_verify_password($testPassword) === false);
+putenv('ADMIN_PASSWORD_HASH=');
+t('password_missing_false', admin_verify_password($testPassword) === false);
+putenv('ADMIN_PASSWORD_HASH=' . $testHash);
 
 $pdo->beginTransaction();
 try {
-  t('normalize_case', admin_normalize("  Edsiel  ") === 'edsiel');
-  t('normalize_whitespace', admin_normalize("  Video   Games ") === 'videogames');
-  t('normalize_punctuation', admin_normalize(" Video-Games! ") === 'videogames');
-  t('blob_order',
-    admin_answers_blob(['first' => 'Test', 'last' => 'User', 'middle' => 'Mid', 'likes' => 'Chess']) === 'test|user|mid|chess'
-    && admin_answers_blob([]) === '|||');
-
-  $pdo->prepare('INSERT INTO admin_users(username, password_hash) VALUES(?, ?)')
-      ->execute(['__test__', password_hash($fixtureBlob, PASSWORD_DEFAULT)]);
-
-  t('verify_exact_true', admin_verify_answers($pdo, $fixture, '__test__') === true);
-  t('verify_variation_true', admin_verify_answers($pdo, [
-    'first' => ' TEST ', 'last' => 'user', 'middle' => 'MID', 'likes' => 'Chess  ',
-  ], '__test__') === true);
-  t('verify_wrong_false', admin_verify_answers($pdo, array_merge($fixture, ['middle' => 'Nope']), '__test__') === false);
-  t('verify_unknown_user_false', admin_verify_answers($pdo, $fixture, 'nobody') === false);
-
   $pdo->prepare("INSERT INTO guestbook(name, message, color) VALUES('test', ?, 'lime')")->execute(['<b>t1</b>']);
   $id1 = (int)$pdo->lastInsertId();
   $pdo->prepare("INSERT INTO guestbook(name, message, color) VALUES('test', ?, 'lime')")->execute(['t2']);

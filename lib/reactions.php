@@ -31,6 +31,9 @@ function clean_session_id(string $s): string {
 
 function ensure_reaction_tables(?PDO $pdo): void {
   if (!$pdo) return;
+  static $ready = false;
+  if ($ready) return;
+  $ready = true;
   // emoji columns are utf8mb4_bin: the default ci collation treats distinct emoji as equal
   $pdo->exec("CREATE TABLE IF NOT EXISTS reactions (
     emoji VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY,
@@ -40,31 +43,48 @@ function ensure_reaction_tables(?PDO $pdo): void {
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     emoji VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     session_id VARCHAR(64) NOT NULL DEFAULT '',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY created_at (created_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
   $pdo->exec("CREATE TABLE IF NOT EXISTS presence (
     session_id VARCHAR(64) PRIMARY KEY,
-    last_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    last_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY last_seen (last_seen)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+  reaction_ensure_index($pdo, 'presence', 'last_seen');
+  reaction_ensure_index($pdo, 'reaction_events', 'created_at');
   $ins = $pdo->prepare("INSERT IGNORE INTO reactions (emoji,total) VALUES (?,0)");
   foreach (reaction_set() as $r) { $ins->execute([$r['emoji']]); }
+}
+
+function reaction_ensure_index(PDO $pdo, string $table, string $index): void {
+  try {
+    foreach ($pdo->query("SHOW INDEX FROM `{$table}`")->fetchAll() as $row) {
+      if ((string)($row['Key_name'] ?? '') === $index) return;
+    }
+    $pdo->exec("ALTER TABLE `{$table}` ADD INDEX `{$index}` (`{$index}`)");
+  } catch (Throwable $ex) {}
 }
 
 function touch_presence(?PDO $pdo, string $session): void {
   if (!$pdo || $session === '') return;
   try {
+    // Presence is fine-grained enough at a 45s window; avoid writing every poll.
+    $st = $pdo->prepare("SELECT 1 FROM presence WHERE session_id = ? AND last_seen >= NOW() - INTERVAL 30 SECOND LIMIT 1");
+    $st->execute([$session]);
+    if ($st->fetchColumn()) return;
     $pdo->prepare("INSERT INTO presence (session_id,last_seen) VALUES (?,NOW())
                    ON DUPLICATE KEY UPDATE last_seen=NOW()")->execute([$session]);
-  } catch (Exception $ex) {}
+  } catch (Throwable $ex) {}
 }
 
-/** Visitors seen in the last 20 seconds (includes the current one). */
+/** Visitors seen in the last 45 seconds (includes the current one). */
 function presence_count(?PDO $pdo): int {
   if (!$pdo) return 1;
   try {
     ensure_reaction_tables($pdo);
-    return max(1, (int)$pdo->query("SELECT COUNT(*) FROM presence WHERE last_seen >= NOW() - INTERVAL 20 SECOND")->fetchColumn());
-  } catch (Exception $ex) { return 1; }
+    return max(1, (int)$pdo->query("SELECT COUNT(*) FROM presence WHERE last_seen >= NOW() - INTERVAL 45 SECOND")->fetchColumn());
+  } catch (Throwable $ex) { return 1; }
 }
 
 function react_counts(?PDO $pdo): array {
@@ -94,7 +114,6 @@ function react_send(?PDO $pdo, string $emoji, string $session): array {
 function react_poll(?PDO $pdo, int $since, string $session): array {
   if (!$pdo) return ['ok' => false, 'events' => [], 'last' => $since, 'present' => 1, 'counts' => []];
   try {
-    ensure_reaction_tables($pdo);
     touch_presence($pdo, $session);
     // prune closed tabs and replayed reactions occasionally instead of every poll
     if (random_int(1, 20) === 1) {
@@ -102,21 +121,24 @@ function react_poll(?PDO $pdo, int $since, string $session): array {
       $pdo->exec("DELETE FROM reaction_events WHERE created_at < NOW() - INTERVAL 5 MINUTE");
     }
     $last = (int)$pdo->query("SELECT COALESCE(MAX(id),0) FROM reaction_events")->fetchColumn();
-    // $since = 0 means "first poll" — sync the cursor without replaying history
+    // $since = 0 means "first poll" — sync the cursor without replaying history.
+    // If the cursor is ahead of the table (DB reset), resync instead of stalling.
     $events = [];
-    if ($since > 0 && $last > $since) {
+    $cursor = $last;
+    if ($since > 0 && $since <= $last) {
       $st = $pdo->prepare("SELECT id,emoji,session_id FROM reaction_events WHERE id > ? ORDER BY id ASC LIMIT 40");
       $st->execute([$since]);
       $events = $st->fetchAll();
+      if ($events) $cursor = (int)$events[count($events) - 1]['id'];
     }
     return [
       'ok' => true,
       'events' => $events,
-      'last' => $last,
-      'present' => max(1, (int)$pdo->query("SELECT COUNT(*) FROM presence WHERE last_seen >= NOW() - INTERVAL 20 SECOND")->fetchColumn()),
+      'last' => $cursor,
+      'present' => max(1, (int)$pdo->query("SELECT COUNT(*) FROM presence WHERE last_seen >= NOW() - INTERVAL 45 SECOND")->fetchColumn()),
       'counts' => react_counts($pdo),
     ];
-  } catch (Exception $ex) {
+  } catch (Throwable $ex) {
     return ['ok' => false, 'events' => [], 'last' => $since, 'present' => 1, 'counts' => []];
   }
 }

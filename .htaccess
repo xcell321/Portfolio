@@ -6,18 +6,19 @@
   <FilesMatch "(?i)(^\.env(\..*)?$|^\.git.*$|\.sql$|\.bak$)">
     Require all denied
   </FilesMatch>
-
-  # Directories that must never be served over HTTP.
-  <If "%{REQUEST_URI} =~ m#(?i)^(?:/[^/]+)?/(config|memory|data|tools|\.git)(?:/|$)#">
-    Require all denied
-  </If>
 </IfModule>
 
-# Force HTTPS (honours TLS-terminating proxies via X-Forwarded-Proto).
 <IfModule mod_rewrite.c>
   RewriteEngine On
+
+  # Directories that must never be served over HTTP (relative to this app's base,
+  # so sub-path deployments work and /assets/img/tools/* stays public).
+  RewriteRule ^(?:\.git|\.qoder|\.playwright-cli|\.agents|\.claude|\.cline|\.github|\.reviewer-harness|config|memory|memory-backup|data|tools|docs|verify|bin|lib|skills)(?:/|$) - [F,L,NC]
+
+  # Force HTTPS. Never reflect an untrusted Host header into a redirect.
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$ [NC]
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   # Clean route: /privacy -> privacy.php
   RewriteRule ^privacy/?$ privacy.php [L,QSA]

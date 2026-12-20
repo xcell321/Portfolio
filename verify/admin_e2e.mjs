@@ -1,16 +1,11 @@
-// HTTP e2e tests for /admin/. Admin answers come from env:
-// ADMIN_FIRST, ADMIN_LAST, ADMIN_MIDDLE, ADMIN_LIKES (never stored in this file).
+// HTTP e2e tests for /admin/. Admin password comes from env:
+// ADMIN_PASSWORD (never stored in this file).
 const base = process.argv[2] || 'http://127.0.0.1:8099/admin/';
 const adminUrl = new URL(base).href;
 
-const answers = {
-  first: process.env.ADMIN_FIRST,
-  last: process.env.ADMIN_LAST,
-  middle: process.env.ADMIN_MIDDLE,
-  likes: process.env.ADMIN_LIKES,
-};
-if (Object.values(answers).some((v) => !v)) {
-  console.error('set ADMIN_FIRST, ADMIN_LAST, ADMIN_MIDDLE, ADMIN_LIKES');
+const password = process.env.ADMIN_PASSWORD;
+if (!password) {
+  console.error('set ADMIN_PASSWORD');
   process.exit(2);
 }
 
@@ -53,39 +48,28 @@ const csrfOf = (html) => (html.match(/name="csrf" value="([a-f0-9]+)"/) || [])[1
 const g1 = await req(adminUrl);
 t('unauth_shows_login_only',
   g1.status === 200
-  && g1.text.includes('name="first"')
-  && g1.text.includes('name="middle"')
+  && g1.text.includes('name="password"')
   && !g1.text.includes('value="logout"')
   && !g1.text.includes('value="delete"'));
 
 // 2. login POST without CSRF is rejected
-const r2 = await req(adminUrl, {
-  action: 'login',
-  first: answers.first, last: answers.last, middle: answers.middle, likes: answers.likes,
-});
+const r2 = await req(adminUrl, { action: 'login', password });
 t('login_without_csrf_403',
-  r2.status === 403 && r2.text.includes('name="first"') && !r2.text.includes('value="logout"'));
+  r2.status === 403 && r2.text.includes('name="password"') && !r2.text.includes('value="logout"'));
 
-// 3. wrong answers show the generic message and no notes panel
+// 3. wrong password shows the generic message and no notes panel
 const g3 = await req(adminUrl);
 const r3 = await req(adminUrl, {
-  action: 'login', csrf: csrfOf(g3.text),
-  first: answers.first, last: answers.last, middle: 'nope', likes: answers.likes,
+  action: 'login', csrf: csrfOf(g3.text), password: 'definitely-wrong',
 });
-t('wrong_answers_rejected',
-  r3.status === 401 && r3.text.includes('Wrong answers') && !r3.text.includes('value="logout"'));
+t('wrong_password_rejected',
+  r3.status === 401 && r3.text.includes('Wrong password') && !r3.text.includes('value="logout"'));
 
-// 4. right answers with different case and extra spaces log in
+// 4. right password logs in
 const g4 = await req(adminUrl);
-const r4 = await req(adminUrl, {
-  action: 'login', csrf: csrfOf(g4.text),
-  first: ` ${answers.first.toUpperCase()}  `,
-  last: answers.last.toUpperCase(),
-  middle: ` ${answers.middle.toUpperCase()}`,
-  likes: answers.likes.toUpperCase().split('').join(' '),
-});
+const r4 = await req(adminUrl, { action: 'login', csrf: csrfOf(g4.text), password });
 const g4b = await req(adminUrl);
-t('login_case_space_variation',
+t('login_success',
   r4.status === 302 && !!r4.location
   && g4b.status === 200
   && g4b.text.includes('Admin · Guest notes')
@@ -97,17 +81,14 @@ const r5 = await req(adminUrl, { action: 'logout', csrf: csrfOf(g5.text) });
 const g5b = await req(adminUrl);
 t('logout_clears_session',
   r5.status === 302 && g5b.status === 200
-  && g5b.text.includes('name="first"')
+  && g5b.text.includes('name="password"')
   && !g5b.text.includes('Admin · Guest notes'));
 
 const siteUrl = new URL('../index.php', adminUrl).href;
 
 async function login() {
   const g = await req(adminUrl);
-  const r = await req(adminUrl, {
-    action: 'login', csrf: csrfOf(g.text),
-    first: answers.first, last: answers.last, middle: answers.middle, likes: answers.likes,
-  });
+  const r = await req(adminUrl, { action: 'login', csrf: csrfOf(g.text), password });
   return r.status === 302;
 }
 

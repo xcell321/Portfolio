@@ -11,6 +11,16 @@ function ext(string $url): string {
   return 'href="' . e($url) . '" target="_blank" rel="noopener"';
 }
 
+/** Return only an absolute http(s) URL; blank for '#', relative paths and unsafe schemes. */
+function safe_url(string $url): string {
+  $url = trim($url);
+  if ($url === '' || $url === '#' || preg_match('/[\x00-\x1F\x7F]/', $url)) return '';
+  $parts = parse_url($url);
+  if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) return '';
+  $scheme = strtolower((string)$parts['scheme']);
+  return ($scheme === 'http' || $scheme === 'https') ? $url : '';
+}
+
 /**
  * How long ago a note was pinned, in the short form a note wall reads:
  * just now, 5m ago, 3h ago, 12d ago, then a plain "Nov 3" once it is older than a month.

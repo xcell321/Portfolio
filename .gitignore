@@ -14,6 +14,10 @@ memory/
 reviewer-harness/
 skills/
 
+# Internal docs and memory backups — keep local only
+docs/
+memory-backup/
+
 
 # harness scratch (measured dumps and screenshots)
 verify/out/
@@ -31,4 +35,5 @@ verify/out/
 /.cline/
 /.github/skills/
 /.qoder/
+/.playwright-cli/
 /.reviewer-harness/

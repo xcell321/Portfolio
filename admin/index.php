@@ -8,51 +8,65 @@ csrf_start();
 $pdo = db_connect();
 $error = '';
 $logged = !empty($_SESSION['admin_id']);
+$idle_seconds = 1800;
+
+$end_session = static function (): void {
+  $_SESSION = [];
+  if (ini_get('session.use_cookies')) {
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', [
+      'expires'  => time() - 42000,
+      'path'     => $p['path'],
+      'domain'   => $p['domain'],
+      'secure'   => $p['secure'],
+      'httponly' => $p['httponly'],
+      'samesite' => 'Lax',
+    ]);
+  }
+  if (session_status() === PHP_SESSION_ACTIVE) session_destroy();
+};
+
+if ($logged) {
+  $last_seen = (int)($_SESSION['admin_last_seen'] ?? 0);
+  if ($last_seen <= 0 || $last_seen < time() - $idle_seconds) {
+    $end_session();
+    security_log('admin_idle_timeout');
+    $logged = false;
+  } else {
+    $_SESSION['admin_last_seen'] = time();
+  }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  $action = (string)($_POST['action'] ?? '');
+  $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
 
   if ($action === 'login') {
     if (!csrf_ok()) {
       http_response_code(403);
       $error = 'Forbidden';
-    } elseif (!rate_limit('admin_login', 5, 900)) {
+    } elseif (!rate_limit('admin_login', 5, 900) || !global_rate_limit('admin_login_global', 30, 900)) {
+      security_log('rate_limit', ['bucket' => 'admin_login']);
       http_response_code(429);
       $error = 'Too many tries. Wait 15 minutes.';
-    } elseif (admin_verify_answers($pdo, [
-      'first'  => $_POST['first'] ?? '',
-      'last'   => $_POST['last'] ?? '',
-      'middle' => $_POST['middle'] ?? '',
-      'likes'  => $_POST['likes'] ?? '',
-    ])) {
+    } elseif (admin_verify_password(is_string($_POST['password'] ?? null) ? $_POST['password'] : '')) {
       session_regenerate_id(true);
+      $_SESSION['csrf'] = bin2hex(random_bytes(32));
       $_SESSION['admin_id'] = 1;
-      $_SESSION['admin_user'] = 'edsiel';
+      $_SESSION['admin_user'] = 'admin';
+      $_SESSION['admin_last_seen'] = time();
       header('Location: ./');
       exit;
     } else {
       security_log('admin_login_fail');
       http_response_code(401);
-      $error = 'Wrong answers';
+      $error = 'Wrong password';
     }
   } elseif ($action === 'logout' && $logged) {
     if (!csrf_ok()) {
       http_response_code(403);
       exit('Forbidden');
     }
-    $_SESSION = [];
-    if (ini_get('session.use_cookies')) {
-      $p = session_get_cookie_params();
-      setcookie(session_name(), '', [
-        'expires'  => time() - 42000,
-        'path'     => $p['path'],
-        'domain'   => $p['domain'],
-        'secure'   => $p['secure'],
-        'httponly' => $p['httponly'],
-        'samesite' => 'Lax',
-      ]);
-    }
-    session_destroy();
+    $end_session();
     header('Location: ./');
     exit;
   } elseif ($action === 'delete' && $logged) {
@@ -60,7 +74,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       http_response_code(403);
       exit('Forbidden');
     }
-    admin_delete_note($pdo, (int)($_POST['id'] ?? 0));
+    $idRaw = post_string('id');
+    if ($idRaw === null || !preg_match('/^[1-9][0-9]*$/', $idRaw)) {
+      security_log('invalid_form', ['form' => 'admin_delete']);
+      http_response_code(422);
+      exit('Invalid note id');
+    }
+    admin_delete_note($pdo, (int)$idRaw);
     header('Location: ./');
     exit;
   } elseif ($action === 'delete_all' && $logged) {
@@ -91,15 +111,12 @@ $notes = $logged ? admin_notes($pdo) : [];
 <?php if (!$logged): ?>
   <section class="card login-card" aria-label="Admin login">
     <h1>Admin</h1>
-    <p class="sub">Answer the questions to manage guest notes.</p>
+    <p class="sub">Enter the admin password to manage guest notes.</p>
     <?php if ($error !== ''): ?><p class="error" role="alert"><?=e($error)?></p><?php endif; ?>
     <form method="POST" action="" class="login-form">
       <?=csrf_field()?>
       <input type="hidden" name="action" value="login">
-      <label>First name <input type="text" name="first" autocomplete="given-name" required></label>
-      <label>Last name <input type="text" name="last" autocomplete="family-name" required></label>
-      <label>Middle name <input type="text" name="middle" required></label>
-      <label>What you like playing <input type="text" name="likes" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
       <button type="submit" class="btn">Log in</button>
     </form>
   </section>

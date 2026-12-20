@@ -99,39 +99,57 @@ function toggle_like(?PDO $pdo, string $action = 'toggle'): array {
   if (!$pdo) return ['total' => 0, 'liked' => !empty($_COOKIE['liked_portfolio'])];
   try {
     ensure_like_tables($pdo);
-    $total = (int)$pdo->query("SELECT total FROM site_likes WHERE id=1")->fetchColumn();
-    $liked = has_liked($pdo);
     $hash = like_voter_hash();
+    $liked = has_liked($pdo);
+    $total = get_likes($pdo);
 
     if ($action === 'status') return ['total' => $total, 'liked' => $liked];
+    if ($action === 'toggle') $action = $liked ? 'unlike' : 'like';
 
     if ($action === 'like') {
       if ($liked) return ['total' => $total, 'liked' => true];
-      $ins = $pdo->prepare("INSERT IGNORE INTO site_like_voters(voter_hash) VALUES(?)");
-      $ins->execute([$hash]);
-      if ($ins->rowCount() === 0) {
-        // race: a concurrent insert won first — don't double-count
-        set_like_cookie();
-        return ['total' => $total, 'liked' => true];
+      $ownTx = !$pdo->inTransaction();
+      try {
+        if ($ownTx) $pdo->beginTransaction();
+        $ins = $pdo->prepare("INSERT IGNORE INTO site_like_voters(voter_hash) VALUES(?)");
+        $ins->execute([$hash]);
+        if ($ins->rowCount() === 0) {
+          // Race: a concurrent insert won first — don't double-count.
+          if ($ownTx) $pdo->commit();
+          set_like_cookie();
+          return ['total' => get_likes($pdo), 'liked' => true];
+        }
+        $pdo->exec("INSERT INTO site_likes(id,total) VALUES(1,1) ON DUPLICATE KEY UPDATE total=total+1");
+        if ($ownTx) $pdo->commit();
+      } catch (Throwable $ex) {
+        if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+        return ['total' => get_likes($pdo), 'liked' => $liked];
       }
-      $pdo->exec("INSERT INTO site_likes(id,total) VALUES(1,1) ON DUPLICATE KEY UPDATE total=total+1");
       set_like_cookie();
-      $total = (int)$pdo->query("SELECT total FROM site_likes WHERE id=1")->fetchColumn();
-      return ['total' => $total, 'liked' => true];
+      return ['total' => get_likes($pdo), 'liked' => true];
     }
 
     if ($action === 'unlike') {
       if (!$liked) return ['total' => $total, 'liked' => false];
-      $pdo->prepare("DELETE FROM site_like_voters WHERE voter_hash=?")->execute([$hash]);
-      $pdo->exec("UPDATE site_likes SET total=GREATEST(total-1,0) WHERE id=1");
+      $ownTx = !$pdo->inTransaction();
+      try {
+        if ($ownTx) $pdo->beginTransaction();
+        $del = $pdo->prepare("DELETE FROM site_like_voters WHERE voter_hash=?");
+        $del->execute([$hash]);
+        if ($del->rowCount() > 0) {
+          $pdo->exec("UPDATE site_likes SET total=GREATEST(total-1,0) WHERE id=1");
+        }
+        if ($ownTx) $pdo->commit();
+      } catch (Throwable $ex) {
+        if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+        return ['total' => get_likes($pdo), 'liked' => $liked];
+      }
       clear_like_cookie();
-      $total = (int)$pdo->query("SELECT total FROM site_likes WHERE id=1")->fetchColumn();
-      return ['total' => $total, 'liked' => false];
+      return ['total' => get_likes($pdo), 'liked' => false];
     }
 
-    // toggle (default for the button)
-    return $liked ? toggle_like($pdo, 'unlike') : toggle_like($pdo, 'like');
-  } catch (Exception $ex) { return ['total' => 0, 'liked' => false]; }
+    return ['total' => $total, 'liked' => $liked];
+  } catch (Throwable $ex) { return ['total' => 0, 'liked' => false]; }
 }
 
 function get_likes(?PDO $pdo): int {

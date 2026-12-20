@@ -29,6 +29,14 @@ if (!rate_limit('ai_chat', 30, 600) || !rate_limit('ai_chat_burst', 3, 10)
   exit;
 }
 
+$rawBody = request_body_raw(262144);
+if ($rawBody === null) {
+  http_response_code(413);
+  header('Content-Type: application/json');
+  echo json_encode(['error' => 'Request body too large.']);
+  exit;
+}
+
 header('Content-Type: text/event-stream; charset=utf-8');
 header('Cache-Control: no-cache, no-transform');
 header('X-Accel-Buffering: no');
@@ -52,13 +60,15 @@ if ($key === '') {
   exit;
 }
 
-$in    = json_decode((string)file_get_contents('php://input'), true);
+$in    = json_decode($rawBody, true);
 $msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] : [];
 
 $turns = [];
 foreach ($msgs as $m) {
   if (!is_array($m)) continue;
-  $text = trim((string)($m['content'] ?? ''));
+  $content = $m['content'] ?? null;
+  if (!is_string($content)) continue;
+  $text = trim($content);
   if ($text === '') continue;
   if (strlen($text) > 4000) $text = substr($text, 0, 4000);
   // Never trust a client-supplied role: every turn is visitor input.
@@ -109,6 +119,8 @@ curl_setopt_array($ch, [
   CURLOPT_POSTFIELDS     => $body,
   CURLOPT_TIMEOUT        => 90,
   CURLOPT_CONNECTTIMEOUT => 15,
+  CURLOPT_LOW_SPEED_LIMIT => 1,
+  CURLOPT_LOW_SPEED_TIME  => 30,
   CURLOPT_WRITEFUNCTION  => function ($ch, $chunk) use (&$buf, &$sawText, &$errored, $provider) {
     $buf .= $chunk;
     while (($pos = strpos($buf, "\n")) !== false) {

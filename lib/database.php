@@ -5,6 +5,9 @@
 // Priority: env vars > db.local.php. Without config, $pdo is null and
 // the site falls back gracefully (fallback content, no crash).
 
+require_once __DIR__ . '/env.php';
+env_load();
+
 function db_connect(): ?PDO {
   static $pdo = null;
   static $done = false;

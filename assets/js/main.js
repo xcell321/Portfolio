@@ -913,17 +913,18 @@ async function like(ev){
   if(btn)btn.classList.add('busy');
   try{
     const r=await fetch('api_like.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})});
-    const j=await r.json();
+    let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok||!j||typeof j.total!=='number')throw new Error((j&&j.error)||'Could not like right now — try again shortly.');
     paintLiked(!!j.liked);
     animTotal(j.total);
     heartSpring();
     if(j.liked){sfx('pop');if(btn){const t=btn.getBoundingClientRect();canvasBurst(t.left+t.width/2,t.top+t.height/2,40)}}
-  }catch{
-    toast('Could not like right now — try again shortly.');
+  }catch(e){
+    toast((e instanceof Error&&e.message)?e.message:'Could not like right now — try again shortly.');
   }finally{liking=false;if(btn)btn.classList.remove('busy')}
 }
 // sync liked state on load + mount the heart spring (.4 → 1)
-(async()=>{try{const r=await fetch('api_like.php');const j=await r.json();paintTotal(j.total);paintLiked(!!j.liked);heartSpring()}catch{try{paintLiked(localStorage.getItem('liked')==='1')}catch(e){}heartSpring()}})();
+(async()=>{try{const r=await fetch('api_like.php');if(!r.ok)throw new Error('status');const j=await r.json();if(typeof j.total!=='number')throw new Error('status');paintTotal(j.total);paintLiked(!!j.liked);heartSpring()}catch{try{paintLiked(localStorage.getItem('liked')==='1')}catch(e){}heartSpring()}})();
 // duty flip — automatic on hover only: no click, the badge just swaps its text
 function setDuty(on){
   const badge=document.getElementById('dutyBadge'),card=document.getElementById('photoCard');
@@ -1570,41 +1571,65 @@ function popSticker(ev){
   }
 
   // Streams SSE deltas from api_chat.php. Falls back to a JSON error if not SSE.
+  const MAX_TURNS=20, MAX_STORED=60;
   async function askAI(payload,onDelta){
-    const r=await fetch('api_chat.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:payload})});
-    const ct=(r.headers.get('Content-Type')||'');
-    if(ct.indexOf('text/event-stream')<0){
-      let msg='The AI assistant is unavailable right now.';
-      try{const j=await r.json();if(j&&j.error)msg=j.error;}catch(e){}
-      throw new Error(msg);
-    }
-    const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
-    while(true){
-      const {value,done}=await reader.read();if(done)break;
-      buf+=dec.decode(value,{stream:true});
-      let i;
-      while((i=buf.indexOf('\n'))>=0){
-        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
-        if(line.indexOf('data:')!==0)continue;
-        const d=line.slice(5).trim();
-        if(!d||d==='[DONE]')continue;
-        let j;try{j=JSON.parse(d);}catch(e){continue;}
-        if(j.error)throw new Error(j.error);
-        if(j.t)onDelta(j.t);
+    const ctrl=new AbortController();
+    let timer=0;
+    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),60000)};
+    arm();
+    try{
+      const r=await fetch('api_chat.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:payload}),signal:ctrl.signal});
+      if(!r.ok){
+        let msg='The AI assistant is unavailable right now.';
+        try{const j=await r.json();if(j&&j.error)msg=j.error;}catch(e){}
+        throw new Error(msg);
       }
-    }
+      const ct=(r.headers.get('Content-Type')||'');
+      if(ct.indexOf('text/event-stream')<0){
+        let msg='The AI assistant is unavailable right now.';
+        try{const j=await r.json();if(j&&j.error)msg=j.error;}catch(e){}
+        throw new Error(msg);
+      }
+      const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
+      while(true){
+        arm();
+        const {value,done}=await reader.read();if(done)break;
+        buf+=dec.decode(value,{stream:true});
+        let i;
+        while((i=buf.indexOf('\n'))>=0){
+          const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+          if(line.indexOf('data:')!==0)continue;
+          const d=line.slice(5).trim();
+          if(!d||d==='[DONE]')continue;
+          let j;try{j=JSON.parse(d);}catch(e){continue;}
+          if(j.error)throw new Error(j.error);
+          if(j.t)onDelta(j.t);
+        }
+      }
+    }catch(e){
+      if(e&&e.name==='AbortError')throw new Error('The assistant took too long to respond. Please try again.');
+      throw e;
+    }finally{clearTimeout(timer)}
   }
   function payloadFor(text){
-    return [{role:'system',content:''}].concat(
-      messages.filter(m=>m.id!=='welcome').map(m=>({role:m.role,content:m.content})),
-      [{role:'user',content:text}]
-    );
+    const history=messages
+      .filter(m=>m.id!=='welcome'&&typeof m.content==='string'&&m.content.trim()!=='')
+      .slice(-(MAX_TURNS-1))
+      .map(m=>({role:m.role,content:m.content}));
+    return [{role:'system',content:''}].concat(history,[{role:'user',content:text}]);
+  }
+  function trimStored(){
+    if(messages.length<=MAX_STORED)return;
+    const welcome=messages.find(m=>m.id==='welcome');
+    const rest=messages.filter(m=>m.id!=='welcome').slice(-(MAX_STORED-1));
+    messages=welcome?[welcome].concat(rest):rest;
   }
   // --------------------------------------------------------------------------
 
   async function send(text,fromInline){
     const body=(text===undefined?ta.value:text).trim();
     if(!body||busy)return;
+    const payload=payloadFor(body);
     messages.push({id:Date.now().toString(),role:'user',content:body,timestamp:new Date});
     if(fromInline&&!open)openChat();
     ta.value='';inlineInput.value='';syncSend();
@@ -1612,18 +1637,19 @@ function popSticker(ev){
     const aid=(Date.now()+1).toString();
     const asst={id:aid,role:'assistant',content:'',timestamp:new Date};
     messages.push(asst);render();
-    const payload=payloadFor(body);
     try{
       await askAI(payload,chunk=>{asst.content+=chunk;render();});
     }catch(e){
       console.error('Chat error:',e);
       error=(e instanceof Error?e.message:'Failed to send message');
       messages=messages.filter(m=>m.id!==aid);
-    }finally{busy=false;syncSend();render();}
+    }finally{busy=false;trimStored();syncSend();render();}
   }
   function syncSend(){
     sendBtn.disabled=!ta.value.trim()||busy;
+    sendBtn.setAttribute('aria-busy',busy?'true':'false');
     ta.disabled=busy;
+    inlineInput.disabled=busy;
     syncFab();
   }
   let fabState=null, fabT=0;
@@ -1675,7 +1701,7 @@ function popSticker(ev){
     window.scrollTo(0,-1*parseInt(top||'0',10));
   }
   fabBtn.addEventListener('click',()=>{
-    if(fab.classList.contains('peek')&&inlineInput.value.trim()) send(inlineInput.value,true);
+    if(fab.classList.contains('peek')&&inlineInput.value.trim()&&!busy) send(inlineInput.value,true);
     else (open?closeChat():openChat());
   });
   ov.addEventListener('click',closeChat);
@@ -1685,7 +1711,7 @@ function popSticker(ev){
   panel.addEventListener('touchmove',e=>e.stopPropagation());
   closeBtn.addEventListener('click',closeChat);
   inlineInput.addEventListener('input',syncFab);
-  inlineInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&inlineInput.value.trim())send(inlineInput.value,true);});
+  inlineInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(inlineInput.value.trim()&&!busy)send(inlineInput.value,true);}});
   ta.addEventListener('input',syncSend);
   ta.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(ta.value.trim()&&!busy)send();}

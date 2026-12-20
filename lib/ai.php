@@ -146,8 +146,8 @@ function ai_model(string $key): string {
     return preg_replace('#^models/#', '', $forced);
   }
   $base  = rtrim((string)env_get('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'), '/');
-  $cache = sys_get_temp_dir() . '/portfolio_ai_model.json';
-  if (is_file($cache)) {
+  $cache = portfolio_cache_file('ai_model.json');
+  if ($cache !== null && is_file($cache)) {
     $j = json_decode((string)@file_get_contents($cache), true);
     if (is_array($j) && !empty($j['model']) && (time() - (int)($j['ts'] ?? 0)) < 86400) {
       return (string)$j['model'];
@@ -181,8 +181,8 @@ function ai_model(string $key): string {
   }
   if ($best === '') $best = 'gemini-flash-latest';
 
-  if ($best !== 'gemini-flash-latest') {
-    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]));
+  if ($best !== 'gemini-flash-latest' && $cache !== null) {
+    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]), LOCK_EX);
   }
   return $best;
 }
@@ -190,8 +190,8 @@ function ai_model(string $key): string {
 function ai_groq_model(string $key): string {
   $forced = trim(ai_env('GROQ_MODEL'));
   if ($forced !== '' && strtolower($forced) !== 'auto') return $forced;
-  $cache = sys_get_temp_dir() . '/portfolio_ai_model_groq.json';
-  if (is_file($cache)) {
+  $cache = portfolio_cache_file('ai_model_groq.json');
+  if ($cache !== null && is_file($cache)) {
     $j = json_decode((string)@file_get_contents($cache), true);
     if (is_array($j) && !empty($j['model']) && (time() - (int)($j['ts'] ?? 0)) < 86400) {
       return (string)$j['model'];
@@ -225,8 +225,8 @@ function ai_groq_model(string $key): string {
   }
   if ($best === '' && $ids) $best = $ids[0];
   if ($best === '') $best = 'llama-3.3-70b-versatile';
-  if ($best !== 'llama-3.3-70b-versatile') {
-    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]));
+  if ($best !== 'llama-3.3-70b-versatile' && $cache !== null) {
+    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]), LOCK_EX);
   }
   return $best;
 }

@@ -423,6 +423,8 @@ footer a:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
 .gb-pin:hover{background:#292524}
 .gb-pin:disabled{opacity:.5;cursor:not-allowed}
 .gb-hint{min-height:1rem;margin:8px 0 0;text-align:center;font-size:12px;line-height:1.3;color:#44403c}
+.gb-flash{margin:0 0 12px;padding:10px 12px;border:1px solid #FDE68A;border-radius:8px;background:#FEF3C7;color:#78350F;font-size:13px;line-height:1.35}
+.gb-flash.is-ok{border-color:#D9F99D;background:#ECFCCB;color:#365314}
 /* the wall: masonry columns, notes keep the paper they were pinned with */
 .gb-wall{list-style:none;margin:0;padding:0;columns:1;column-gap:20px}
 @media(min-width:640px){.gb-wall{columns:2}}

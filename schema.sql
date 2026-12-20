@@ -91,13 +91,15 @@ CREATE TABLE IF NOT EXISTS reaction_events (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   emoji VARCHAR(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   session_id VARCHAR(64) NOT NULL DEFAULT '',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- presence: one row per open tab, refreshed on each poll
 CREATE TABLE IF NOT EXISTS presence (
   session_id VARCHAR(64) PRIMARY KEY,
-  last_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  last_seen TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY last_seen (last_seen)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- No default admin account (a shipped default password is a known-credential risk).

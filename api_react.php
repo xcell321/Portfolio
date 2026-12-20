@@ -16,12 +16,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !same_origin_post()) {
   exit;
 }
 
-$raw = file_get_contents('php://input');
-$in  = $raw ? (json_decode($raw, true) ?: []) : [];
+$raw = request_body_raw(4096);
+if ($raw === null) {
+  http_response_code(413);
+  echo json_encode(['ok' => false, 'error' => 'Request body too large.']);
+  exit;
+}
+$decoded = $raw !== '' ? json_decode($raw, true) : [];
+$in = is_array($decoded) ? $decoded : [];
 if (!$in && !empty($_POST)) { $in = $_POST; }
 
-$action  = (string)($in['action'] ?? 'poll');
-$session = clean_session_id((string)($in['session'] ?? ''));
+$action  = is_string($in['action'] ?? null) ? $in['action'] : 'poll';
+$session = clean_session_id(is_string($in['session'] ?? null) ? $in['session'] : '');
 
 if ($action === 'react') {
   if (!rate_limit('react', 30, 60)) {
@@ -30,7 +36,8 @@ if ($action === 'react') {
     echo json_encode(['ok' => false, 'error' => 'Too many reactions. Please wait a moment.']);
     exit;
   }
-  $r = react_send($pdo, (string)($in['emoji'] ?? ''), $session);
+  $emoji = is_string($in['emoji'] ?? null) ? $in['emoji'] : '';
+  $r = react_send($pdo, $emoji, $session);
   if (empty($r['ok'])) {
     security_log('invalid_reaction', ['session' => $session]);
     http_response_code(400); echo json_encode(['ok' => false]); exit;
@@ -39,4 +46,12 @@ if ($action === 'react') {
   exit;
 }
 
-echo json_encode(react_poll($pdo, max(0, (int)($in['since'] ?? 0)), $session));
+if (!rate_limit('react_poll', 120, 60)
+    || ($session !== '' && !rate_limit_subject('react_poll_session', $session, 90, 60))) {
+  security_log('rate_limit', ['bucket' => 'react_poll']);
+  http_response_code(429);
+  echo json_encode(['ok' => false, 'error' => 'Too many requests. Please wait a moment.']);
+  exit;
+}
+$since = (isset($in['since']) && is_scalar($in['since'])) ? max(0, (int)$in['since']) : 0;
+echo json_encode(react_poll($pdo, $since, $session));

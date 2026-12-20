@@ -32,8 +32,9 @@ try {
 
 $removed = 0;
 $kept = 0;
-$log = sys_get_temp_dir() . '/portfolio_logs/security.log';
-if (is_file($log)) {
+$logDir = portfolio_private_dir('logs');
+$log = $logDir === null ? null : $logDir . DIRECTORY_SEPARATOR . 'security.log';
+if ($log !== null && is_file($log)) {
   $lines = file($log, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
   if (is_array($lines)) {
     $cutoff = time() - 90 * 86400;
@@ -56,4 +57,4 @@ if (is_file($log)) {
 
 echo "Deleted contact messages older than 12 months: {$deletedMsgs}\n";
 echo "Removed security log lines older than 90 days: {$removed} (kept {$kept})\n";
-echo "Security log path: {$log}\n";
+echo "Security log path: " . ($log ?? '(unavailable)') . "\n";
