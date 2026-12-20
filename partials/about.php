@@ -48,7 +48,7 @@ $term = [
       '  skills     what I work with',
       '  projects   things I have shipped',
       '  contact    how to reach me',
-      '  status     current availability',
+      '  status     current status',
       '  sudo       (just try it)',
       '  clear      clear the screen',
     ],
@@ -65,7 +65,7 @@ $term = [
     ],
     'status' => [
       token('hero.badge'),
-      'Remote friendly · replies within one business day.',
+      'Based in ' . token('location') . ' · building personal projects.',
     ],
     'sudo' => ['nice try — permission denied.'],
   ],

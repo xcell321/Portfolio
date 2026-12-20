@@ -63,31 +63,9 @@
             <input id="email" name="email" type="email" autocomplete="email" placeholder="alex@studio.co" required>
           </div>
         </div>
-        <div class="contact-field">
-          <label for="company"><?=e(token('contact.f_company'))?><span class="contact-opt">(optional)</span></label>
-          <input id="company" name="company" type="text" autocomplete="organization" placeholder="Studio North">
-        </div>
-        <fieldset class="contact-fieldset">
-          <legend><?=e(token('contact.f_need'))?><span class="contact-opt">(pick any)</span></legend>
-          <div class="contact-chips" data-chips="need">
-            <?php foreach ((array)token('contact.need_chips', []) as $chip): ?>
-              <button type="button" class="chip" aria-pressed="false" data-value="<?=e($chip)?>"><?=icon('check',14)?><span><?=e($chip)?></span></button>
-            <?php endforeach; ?>
-          </div>
-        </fieldset>
-        <input type="hidden" name="need" id="need">
-        <div class="contact-field">
-          <p id="budget-label" class="contact-label"><?=e(token('contact.f_budget'))?><span class="contact-opt">(optional)</span></p>
-          <div class="contact-chips" data-chips="budget" data-single role="radiogroup" aria-labelledby="budget-label">
-            <?php foreach ((array)token('contact.budget_chips', []) as $chip): ?>
-              <button type="button" class="chip" role="radio" aria-checked="false" data-value="<?=e($chip)?>"><?=icon('check',14)?><span><?=e($chip)?></span></button>
-            <?php endforeach; ?>
-          </div>
-        </div>
-        <input type="hidden" name="budget" id="budget">
         <div class="contact-field contact-message">
           <label for="message"><?=e(token('contact.f_msg'))?></label>
-          <textarea id="message" name="message" rows="4" placeholder="Goals, timeline, anything useful." required></textarea>
+          <textarea id="message" name="message" rows="4" placeholder="Write your message here." required></textarea>
         </div>
         <button class="btn contact-submit" type="submit" name="contact"><?=e(token('contact.f_send'))?> <?=icon('arrow_right',16)?></button>
         <p class="contact-note"><?=e(token('contact.f_note'))?></p>

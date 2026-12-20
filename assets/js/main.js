@@ -539,10 +539,9 @@ document.querySelectorAll('[data-copy]').forEach(btn=>{
     e.preventDefault();
     const data=new FormData(form);
     const get=k=>(data.get(k)||'').toString().trim();
-    let subject='Project inquiry'+(get('name')?' \u2014 '+get('name'):'');
+    let subject='Portfolio message'+(get('name')?' \u2014 '+get('name'):'');
     let body=[
-      ['Name',get('name')],['Email',get('email')],['Company',get('company')],
-      ['Need',get('need')],['Budget',get('budget')],['Project',get('message')]
+      ['Name',get('name')],['Email',get('email')],['Message',get('message')]
     ].filter(([,v])=>v).map(([k,v])=>k+': '+v).join('\n');
     let truncated=false;
     if(subject.length>150){subject=subject.slice(0,149)+'\u2026';truncated=true}
@@ -800,7 +799,7 @@ function buildPalette(){
   (D.nav||[]).forEach(s=>raw.push({group:'Navigate',label:s.label,icon:'hash',keys:s.keys||s.id,href:(D.home||'')+'#'+s.id}));
   (D.projects||[]).forEach(p=>raw.push({group:'Projects',label:p.title,hint:p.year,icon:'filetext',keys:((p.tags||'')+' '+(p.year||'')).toLowerCase(),href:p.case||((D.home||'')+'#projects')}));
   raw.push({group:'Actions',label:'Copy email address',hint:D.email||'',icon:'copy',keys:'mail contact',act:'copy-email'});
-  raw.push({group:'Actions',label:'Send an email',icon:'send',keys:'mail contact hire',act:'send-email'});
+  raw.push({group:'Actions',label:'Send an email',icon:'send',keys:'mail contact message',act:'send-email'});
   raw.push({group:'Actions',label:'Toggle sound effects',icon:'volume',keys:'audio sfx mute unmute sounds',act:'sound'});
   raw.push({group:'Actions',label:'Throw confetti',icon:'spark',keys:'party celebrate fun surprise',act:'confetti'});
   raw.push({group:'Actions',label:'Secret hunt progress',hint:((D.secrets||[]).length||5)+' hidden',icon:'award',keys:'easter egg secret hidden konami',act:'secrets'});
@@ -1732,7 +1731,7 @@ function popSticker(ev){
     open=true;error=null;
     panel.classList.add('show');ov.classList.add('show');
     syncFab();
-    if(messages.length===0)messages.push({id:'welcome',role:'assistant',content:"Hi! I'm "+OWNER+"'s AI assistant. I can answer questions about his work, skills, and availability. How can I help you today?",timestamp:new Date});
+    if(messages.length===0)messages.push({id:'welcome',role:'assistant',content:"Hi! I'm "+OWNER+"'s AI assistant. I can answer questions about his work, skills, and projects. How can I help you today?",timestamp:new Date});
     render();
     const y=window.scrollY;
     document.body.style.position='fixed';document.body.style.top='-'+y+'px';document.body.style.width='100%';document.body.style.overflowY='scroll';
