@@ -8,15 +8,32 @@ function fallback_projects(): array {
   ];
 }
 
+function is_placeholder_project(array $row): bool {
+  $title = trim((string)($row['title'] ?? ''));
+  if (preg_match('/^Project (?:Beta|Gamma|Delta)$/i', $title)) return true;
+  $text = implode(' ', [
+    $title,
+    (string)($row['desc'] ?? ''),
+    (string)($row['long_desc'] ?? ''),
+  ]);
+  return (bool)preg_match(
+    '/(?:dugang\/edit via admin > projects|tanan text imoha ra|showcase para sa client work|sample project\.|tell me what to add here|every description is yours to edit|sample project for a client portfolio)/i',
+    $text
+  );
+}
+
 function get_projects(?PDO $pdo): array {
   if (!$pdo) $rows = fallback_projects();
   else {
     try { $rows = $pdo->query("SELECT * FROM projects ORDER BY sort_order ASC, id ASC")->fetchAll(); }
     catch (Exception $ex) { $rows = []; }
+    $rows = array_values(array_filter($rows, static fn(array $r): bool => !is_placeholder_project($r)));
     if (!$rows) $rows = fallback_projects();
   }
   // Only http(s) links may reach the page; anything else becomes "#".
-  foreach ($rows as &$r) {
+  // Renumber sequentially (01, 02, 03...) so removed rows never leave gaps.
+  foreach ($rows as $i => &$r) {
+    $r['num'] = sprintf('%02d', $i + 1);
     $url = (string)($r['live_url'] ?? '');
     if (!preg_match('#^https?://#i', $url)) $r['live_url'] = '#';
   }

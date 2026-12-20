@@ -11,6 +11,10 @@ $show_header = $show_header ?? true;
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?=e($page_title)?></title>
 <meta name="description" content="<?=e($page_desc)?>">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
 <!-- Self-hosted fonts (assets/css/fonts.css + assets/fonts/*.woff2) — no Google Fonts
           requests, so the font stays stable across refreshes and offline -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/caveat-latin.woff2">
