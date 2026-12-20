@@ -31,12 +31,20 @@ async function req(url, form) {
   const headers = {};
   if (cookie) headers.cookie = cookie;
   if (form) headers['content-type'] = 'application/x-www-form-urlencoded';
-  const res = await fetch(url, {
-    method: form ? 'POST' : 'GET',
-    headers,
-    body: form ? new URLSearchParams(form).toString() : undefined,
-    redirect: 'manual',
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(url, {
+      method: form ? 'POST' : 'GET',
+      headers,
+      body: form ? new URLSearchParams(form).toString() : undefined,
+      redirect: 'manual',
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   remember(res);
   const text = await res.text();
   return { status: res.status, text, location: res.headers.get('location') || '' };
@@ -120,52 +128,71 @@ function noteId(html, needle) {
 const stamp = Date.now();
 const token = `e2e${stamp}`;
 const keepToken = `keep${stamp}`;
-await createTestNote(token);
-const cookieA = cookie;
-cookie = '';
-await createTestNote(keepToken);
-cookie = cookieA;
-await login();
-const g6 = await req(adminUrl);
-t('note_escaped',
-  g6.status === 200
-  && g6.text.includes('&lt;b&gt;bold&lt;/b&gt;')
-  && g6.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;')
-  && !g6.text.includes('<script>alert(1)</script>'));
-const id = noteId(g6.text, token);
-const keepId = noteId(g6.text, keepToken);
 
-// 7. delete without CSRF is rejected
-const r7 = await req(adminUrl, { action: 'delete', id });
-const g7 = await req(adminUrl);
-t('delete_without_csrf_403', id !== '' && r7.status === 403 && g7.text.includes(token));
+async function cleanupTestNotes(needles) {
+  try {
+    let page = await req(adminUrl);
+    if (!page.text.includes('Admin · Guest notes')) {
+      const g = await req(adminUrl);
+      const r = await req(adminUrl, { action: 'login', csrf: csrfOf(g.text), password });
+      if (r.status !== 302) return;
+      page = await req(adminUrl);
+    }
+    for (const needle of needles) {
+      const id = noteId(page.text, needle);
+      if (id) await req(adminUrl, { action: 'delete', id, csrf: csrfOf(page.text) });
+    }
+  } catch (e) {
+    console.error('cleanup failed:', e instanceof Error ? e.message : e);
+  }
+}
 
-// 8. delete removes only that note
-const g8 = await req(adminUrl);
-const r8 = await req(adminUrl, { action: 'delete', id, csrf: csrfOf(g8.text) });
-const g8b = await req(adminUrl);
-t('delete_removes_only_that_note',
-  r8.status === 302 && !g8b.text.includes(token) && g8b.text.includes(keepToken));
+try {
+  await createTestNote(token);
+  const cookieA = cookie;
+  cookie = '';
+  await createTestNote(keepToken);
+  cookie = cookieA;
+  await login();
+  const g6 = await req(adminUrl);
+  t('note_escaped',
+    g6.status === 200
+    && g6.text.includes('&lt;b&gt;bold&lt;/b&gt;')
+    && g6.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;')
+    && !g6.text.includes('<script>alert(1)</script>'));
+  const id = noteId(g6.text, token);
+  const keepId = noteId(g6.text, keepToken);
 
-// 9. delete with a missing id is harmless
-const g9 = await req(adminUrl);
-const r9 = await req(adminUrl, { action: 'delete', id: '999999999', csrf: csrfOf(g9.text) });
-const g9b = await req(adminUrl);
-t('delete_missing_id_harmless', r9.status === 302 && g9b.status === 200 && g9b.text.includes(keepToken));
+  // 7. delete without CSRF is rejected
+  const r7 = await req(adminUrl, { action: 'delete', id });
+  const g7 = await req(adminUrl);
+  t('delete_without_csrf_403', id !== '' && r7.status === 403 && g7.text.includes(token));
 
-// 10. delete-all button is present
-const g10 = await req(adminUrl);
-t('delete_all_button_present',
-  g10.status === 200 && g10.text.includes('value="delete_all"') && g10.text.includes('Delete all notes'));
+  // 8. delete removes only that note
+  const g8 = await req(adminUrl);
+  const r8 = await req(adminUrl, { action: 'delete', id, csrf: csrfOf(g8.text) });
+  const g8b = await req(adminUrl);
+  t('delete_removes_only_that_note',
+    r8.status === 302 && !g8b.text.includes(token) && g8b.text.includes(keepToken));
 
-// 11. delete-all without CSRF is rejected and changes nothing
-const r11 = await req(adminUrl, { action: 'delete_all' });
-const g11 = await req(adminUrl);
-t('delete_all_without_csrf_403', r11.status === 403 && g11.text.includes(keepToken));
+  // 9. delete with a missing id is reported as an error and leaves notes intact
+  const g9 = await req(adminUrl);
+  const r9 = await req(adminUrl, { action: 'delete', id: '999999999', csrf: csrfOf(g9.text) });
+  const g9b = await req(adminUrl);
+  t('delete_missing_id_harmless', r9.status === 500 && g9b.status === 200 && g9b.text.includes(keepToken));
 
-// cleanup: remove the keep note so the DB is left as it was
-const gClean = await req(adminUrl);
-if (keepId) await req(adminUrl, { action: 'delete', id: keepId, csrf: csrfOf(gClean.text) });
+  // 10. delete-all button is present
+  const g10 = await req(adminUrl);
+  t('delete_all_button_present',
+    g10.status === 200 && g10.text.includes('value="delete_all"') && g10.text.includes('Delete all notes'));
+
+  // 11. delete-all without CSRF is rejected and changes nothing
+  const r11 = await req(adminUrl, { action: 'delete_all' });
+  const g11 = await req(adminUrl);
+  t('delete_all_without_csrf_403', r11.status === 403 && g11.text.includes(keepToken));
+} finally {
+  await cleanupTestNotes([token, keepToken]);
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

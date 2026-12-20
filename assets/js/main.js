@@ -122,10 +122,31 @@ document.addEventListener('click',function(e){
   addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(apply)}},{passive:true});
   apply();   // mid-page reloads skip the scroll event, so paint the state immediately
 })();
+function fetchTimeout(url,opts,ms){
+  const o=Object.assign({},opts||{});
+  if(typeof AbortController==='undefined')return fetch(url,o);
+  const ctrl=new AbortController();o.signal=ctrl.signal;
+  const t=setTimeout(()=>ctrl.abort(),ms||10000);
+  return fetch(url,o).finally(()=>clearTimeout(t));
+}
+async function copyText(text){
+  if(!text)return false;
+  try{
+    if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true;}
+  }catch(e){}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';
+    document.body.append(ta);ta.select();
+    const ok=document.execCommand('copy');ta.remove();
+    return !!ok;
+  }catch(e){return false;}
+}
 const ACCENTS=[['Lime','#d4fd73'],['Mint','#6ee7b7'],['Sky','#7dd3fc'],['Violet','#c4b5fd'],['Pink','#f9a8d4'],['Peach','#fdba74'],['Sun','#fde047']];
 function paintSwatches(){
   const box=document.getElementById('swatches');if(!box||box.children.length)return;
-  let cur=(localStorage.getItem('acc')||'#d4fd73').toLowerCase();
+  let cur='#d4fd73';
+  try{cur=(localStorage.getItem('acc')||'#d4fd73').toLowerCase()}catch(e){}
   if(!ACCENTS.some(a=>a[1].toLowerCase()===cur)){cur='#d4fd73';try{localStorage.setItem('acc',cur)}catch(e){}}
   ACCENTS.forEach(([n,h])=>{
     const b=document.createElement('button');
@@ -135,14 +156,15 @@ function paintSwatches(){
     box.appendChild(b);
   });
   const saved=ACCENTS.find(a=>a[1].toLowerCase()===cur);
-  if(saved){document.getElementById('themeName').textContent=saved[0]}
+  const tn=document.getElementById('themeName');
+  if(saved&&tn){tn.textContent=saved[0]}
 }
 function setAccent(n,h){
   h=(h||'#d4fd73').toLowerCase();
   document.documentElement.style.setProperty('--acc',h);
   try{localStorage.setItem('acc',h)}catch(e){}
   document.dispatchEvent(new CustomEvent('accentchange',{detail:h}));
-  document.getElementById('themeName').textContent=n;
+  const tn=document.getElementById('themeName');if(tn)tn.textContent=n;
   paintSwatchesRefresh(h);
 }
 function paintSwatchesRefresh(h){
@@ -154,7 +176,7 @@ function paintSwatchesRefresh(h){
   });
 }
 function rgb2hex(v){const m=v.match(/\d+/g);if(!m||m.length<3)return v;return'#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('')}
-function toggleTheme(e){if(e)e.stopPropagation();paintSwatches();document.getElementById('themePop').classList.toggle('open')}
+function toggleTheme(e){if(e)e.stopPropagation();const p=document.getElementById('themePop');if(!p)return;paintSwatches();p.classList.toggle('open')}
 document.addEventListener('click',e=>{const p=document.getElementById('themePop');if(p&&p.classList.contains('open')&&!e.target.closest('.theme-wrap'))p.classList.remove('open')});
 // On load apply the saved color immediately —
 // validate, apply, and update the picker label (no waiting for the picker to open)
@@ -499,16 +521,12 @@ document.querySelectorAll('[data-copy]').forEach(btn=>{
   btn.addEventListener('click',async()=>{
     const text=btn.dataset.copy||'';
     if(!text)return;
-    try{
-      if(navigator.clipboard&&window.isSecureContext){
-        await navigator.clipboard.writeText(text);
-      }else{
-        const ta=document.createElement('textarea');
-        ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-        document.body.append(ta);ta.select();
-        document.execCommand('copy');ta.remove();
-      }
-    }catch(e){return}
+    const ok=await copyText(text);
+    if(!ok){
+      if(text.indexOf('@')>-1)window.location.href='mailto:'+text;
+      else toast('Could not copy — please copy it manually.');
+      return;
+    }
     btn.classList.add('copied');
     clearTimeout(t);
     t=setTimeout(()=>btn.classList.remove('copied'),1600);
@@ -521,15 +539,23 @@ document.querySelectorAll('[data-copy]').forEach(btn=>{
     e.preventDefault();
     const data=new FormData(form);
     const get=k=>(data.get(k)||'').toString().trim();
-    const subject='Project inquiry'+(get('name')?' \u2014 '+get('name'):'');
-    const lines=[
+    let subject='Project inquiry'+(get('name')?' \u2014 '+get('name'):'');
+    let body=[
       ['Name',get('name')],['Email',get('email')],['Company',get('company')],
       ['Need',get('need')],['Budget',get('budget')],['Project',get('message')]
-    ].filter(([,v])=>v).map(([k,v])=>k+': '+v);
+    ].filter(([,v])=>v).map(([k,v])=>k+': '+v).join('\n');
+    let truncated=false;
+    if(subject.length>150){subject=subject.slice(0,149)+'\u2026';truncated=true}
+    if(body.length>1500){body=body.slice(0,1500)+'\n\u2026';truncated=true}
     const href='mailto:'+(form.dataset.mailto||'')+
       '?subject='+encodeURIComponent(subject)+
-      '&body='+encodeURIComponent(lines.join('\n'));
-    window.location.href=href;
+      '&body='+encodeURIComponent(body);
+    if(truncated){
+      toast('Your message was shortened to fit the email link.');
+      setTimeout(()=>{window.location.href=href},400);
+    }else{
+      window.location.href=href;
+    }
   });
 })();
 // toolkit: free pointer drag; "Tidy up" drops every chip back into place
@@ -631,7 +657,7 @@ function tidyUp(){
   function execute(cmd){
     const c=cmd.toLowerCase().trim();
     if(c==='clear'){body.innerHTML='';row=null;input=null;ensureInput();input.focus();return}
-    if(out[c])outLines(out[c]);else outLines('zsh: command not found: '+c);
+    if(Object.prototype.hasOwnProperty.call(out,c))outLines(out[c]);else outLines('zsh: command not found: '+c);
     ensureInput();input.focus();
   }
   function run(cmd){
@@ -751,7 +777,7 @@ function foundSecrets(){
 function runPalAct(it){
   if(it.act==='copy-email'){
     const email=(window.PAL&&window.PAL.email)||'';
-    navigator.clipboard.writeText(email).then(()=>palToast('Email copied')).catch(()=>{window.location.href='mailto:'+email});
+    copyText(email).then(ok=>{if(ok)palToast('Email copied');else window.location.href='mailto:'+email});
   }else if(it.act==='send-email'){
     window.location.href='mailto:'+((window.PAL&&window.PAL.email)||'');
   }else if(it.act==='sound'){
@@ -772,7 +798,7 @@ function buildPalette(){
   const groups=['Navigate','Projects','Actions','Accent color','Elsewhere'];
   let raw=[];
   (D.nav||[]).forEach(s=>raw.push({group:'Navigate',label:s.label,icon:'hash',keys:s.keys||s.id,href:(D.home||'')+'#'+s.id}));
-  (D.projects||[]).forEach(p=>raw.push({group:'Projects',label:p.title,hint:p.year,icon:'filetext',keys:((p.tags||'')+' '+(p.year||'')).toLowerCase(),href:(D.home||'')+'#projects'}));
+  (D.projects||[]).forEach(p=>raw.push({group:'Projects',label:p.title,hint:p.year,icon:'filetext',keys:((p.tags||'')+' '+(p.year||'')).toLowerCase(),href:p.case||((D.home||'')+'#projects')}));
   raw.push({group:'Actions',label:'Copy email address',hint:D.email||'',icon:'copy',keys:'mail contact',act:'copy-email'});
   raw.push({group:'Actions',label:'Send an email',icon:'send',keys:'mail contact hire',act:'send-email'});
   raw.push({group:'Actions',label:'Toggle sound effects',icon:'volume',keys:'audio sfx mute unmute sounds',act:'sound'});
@@ -912,7 +938,7 @@ async function like(ev){
   const btn=(ev&&ev.currentTarget)||document.getElementById('likePillTop');
   if(btn)btn.classList.add('busy');
   try{
-    const r=await fetch('api_like.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})});
+    const r=await fetchTimeout('api_like.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'toggle'})},10000);
     let j=null;try{j=await r.json()}catch(e){}
     if(!r.ok||!j||typeof j.total!=='number')throw new Error((j&&j.error)||'Could not like right now — try again shortly.');
     paintLiked(!!j.liked);
@@ -924,7 +950,7 @@ async function like(ev){
   }finally{liking=false;if(btn)btn.classList.remove('busy')}
 }
 // sync liked state on load + mount the heart spring (.4 → 1)
-(async()=>{try{const r=await fetch('api_like.php');if(!r.ok)throw new Error('status');const j=await r.json();if(typeof j.total!=='number')throw new Error('status');paintTotal(j.total);paintLiked(!!j.liked);heartSpring()}catch{try{paintLiked(localStorage.getItem('liked')==='1')}catch(e){}heartSpring()}})();
+(async()=>{try{const r=await fetchTimeout('api_like.php',{},8000);if(!r.ok)throw new Error('status');const j=await r.json();if(typeof j.total!=='number')throw new Error('status');paintTotal(j.total);paintLiked(!!j.liked);heartSpring()}catch{try{paintLiked(localStorage.getItem('liked')==='1')}catch(e){}heartSpring()}})();
 // duty flip — automatic on hover only: no click, the badge just swaps its text
 function setDuty(on){
   const badge=document.getElementById('dutyBadge'),card=document.getElementById('photoCard');
@@ -1308,21 +1334,21 @@ function burstConfetti(x,y,n){
 // clipboard.writeText → 1800ms "Copied to clipboard" + icon swap; catch → mailto fallback
 (async function(){
   const btn=document.getElementById('copyEmail');
-  if(!btn||!navigator.clipboard)return;
+  if(!btn)return;
   const txt=btn.querySelector('.copy-txt');
   const email=btn.getAttribute('data-email')||((txt&&txt.textContent)||'').trim();
   let t=0;
   btn.addEventListener('click',async()=>{
-    try{
-      await navigator.clipboard.writeText(email);
-      btn.classList.add('copied');
-      if(txt){
-        txt.textContent='Copied to clipboard';
-        clearTimeout(t);
-        t=setTimeout(()=>{btn.classList.remove('copied');txt.textContent=email},1800);   // 1800ms
-      }
-    }catch(e){
-      window.location.href='mailto:'+email;                                             // mailto fallback
+    const ok=await copyText(email);
+    if(!ok){
+      window.location.href='mailto:'+email;
+      return;
+    }
+    btn.classList.add('copied');
+    if(txt){
+      txt.textContent='Copied to clipboard';
+      clearTimeout(t);
+      t=setTimeout(()=>{btn.classList.remove('copied');txt.textContent=email},1800);
     }
   });
 })();
@@ -1526,7 +1552,7 @@ function popSticker(ev){
   const closeBtn=document.getElementById('aiClose'), msgs=document.getElementById('aiMsgs');
   const ta=document.getElementById('aiInput'), sendBtn=document.getElementById('aiSend');
   const IC=window.AI_ICONS||{}, OWNER=W.getAttribute('data-owner')||'me';
-  let open=false, busy=false, error=null, messages=[];
+  let open=false, busy=false, error=null, messages=[], streamingEl=null;
   const mq=matchMedia('(max-width: 767px)');let mobile=mq.matches;
   mq.addEventListener('change',e=>{mobile=e.matches;syncFab()});
 
@@ -1536,8 +1562,14 @@ function popSticker(ev){
   function md(src){
     return String(src).split(/(```[\s\S]*?```|`[^`]+`)/g).map(p=>{
       if(p.slice(0,3)==='```'&&p.slice(-3)==='```'){
-        const raw=p.slice(3,-3).trim(), lines=raw.split('\n'), lang=lines[0].trim();
-        const code=lines.length>1?lines.slice(1).join('\n'):raw;
+        const inner=p.slice(3,-3);
+        let lang='', code=inner;
+        const nl=inner.indexOf('\n');
+        if(nl>=0){
+          const first=inner.slice(0,nl).trim();
+          if(first&&!/\s/.test(first)){lang=first;code=inner.slice(nl+1);}
+        }
+        code=code.replace(/^\r?\n/,'').replace(/\s+$/,'');
         return '<pre>'+(lang?'<div class="ai-lang">'+esc(lang)+'</div>':'')+'<code>'+esc(code)+'</code></pre>';
       }
       if(p[0]==='`'&&p.slice(-1)==='`') return '<code class="inline">'+esc(p.slice(1,-1))+'</code>';
@@ -1567,6 +1599,13 @@ function popSticker(ev){
     if(busy&&last&&last.content!=='') html+='<div class="ai-typing"><div class="ai-bubble">'+DOTS+'</div></div>';
     if(error) html+='<div class="ai-err"><div>'+esc(error)+'</div></div>';
     msgs.innerHTML=html;
+    const bots=msgs.querySelectorAll('.ai-msg.bot .ai-bubble');
+    streamingEl=bots.length?bots[bots.length-1]:null;
+    msgs.scrollTop=msgs.scrollHeight;
+  }
+  function updateStreaming(text){
+    if(!streamingEl||!streamingEl.isConnected){render();return;}
+    streamingEl.innerHTML='<div class="ai-md">'+md(text)+'</div>';
     msgs.scrollTop=msgs.scrollHeight;
   }
 
@@ -1590,22 +1629,30 @@ function popSticker(ev){
         try{const j=await r.json();if(j&&j.error)msg=j.error;}catch(e){}
         throw new Error(msg);
       }
-      const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
+      const reader=r.body.getReader(),dec=new TextDecoder();let buf='',sawText=false,sawDone=false;
+      const handleLine=line=>{
+        line=String(line).trim();
+        if(line.indexOf('data:')!==0)return;
+        const d=line.slice(5).trim();
+        if(!d)return;
+        if(d==='[DONE]'){sawDone=true;return;}
+        let j;try{j=JSON.parse(d);}catch(e){return;}
+        if(j.error)throw new Error(j.error);
+        if(j.t){sawText=true;onDelta(j.t);}
+      };
       while(true){
         arm();
         const {value,done}=await reader.read();if(done)break;
         buf+=dec.decode(value,{stream:true});
         let i;
         while((i=buf.indexOf('\n'))>=0){
-          const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
-          if(line.indexOf('data:')!==0)continue;
-          const d=line.slice(5).trim();
-          if(!d||d==='[DONE]')continue;
-          let j;try{j=JSON.parse(d);}catch(e){continue;}
-          if(j.error)throw new Error(j.error);
-          if(j.t)onDelta(j.t);
+          const line=buf.slice(0,i);buf=buf.slice(i+1);handleLine(line);
         }
       }
+      buf+=dec.decode();
+      if(buf.trim())handleLine(buf);
+      if(!sawDone)throw new Error('The assistant response was interrupted. Please try again.');
+      if(!sawText)throw new Error('The AI assistant returned an empty response.');
     }catch(e){
       if(e&&e.name==='AbortError')throw new Error('The assistant took too long to respond. Please try again.');
       throw e;
@@ -1638,11 +1685,11 @@ function popSticker(ev){
     const asst={id:aid,role:'assistant',content:'',timestamp:new Date};
     messages.push(asst);render();
     try{
-      await askAI(payload,chunk=>{asst.content+=chunk;render();});
+      await askAI(payload,chunk=>{asst.content+=chunk;updateStreaming(asst.content);});
     }catch(e){
       console.error('Chat error:',e);
       error=(e instanceof Error?e.message:'Failed to send message');
-      messages=messages.filter(m=>m.id!==aid);
+      if(asst.content.trim()==='')messages=messages.filter(m=>m.id!==aid);
     }finally{busy=false;trimStored();syncSend();render();}
   }
   function syncSend(){
@@ -1734,7 +1781,7 @@ function popSticker(ev){
   const badge=document.getElementById('presenceTxt');
   if(!bar||!panel||!toggle||!floats)return;
   const API='api_react.php';
-  const POLL=2000;
+  const POLL=6000, POLL_MAX=30000;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let session='';
   try{
@@ -1786,25 +1833,45 @@ function popSticker(ev){
   function send(emoji){
     const id=Date.now()+'-'+Math.random().toString(36).slice(2);
     spawn(emoji,id);
-    fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'react',emoji:emoji,session:session})})
-      .then(function(r){return r.json()}).catch(function(){});
+    fetchTimeout(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'react',emoji:emoji,session:session})},8000)
+      .then(function(r){
+        if(!r.ok)throw new Error('react');
+        return r.json();
+      })
+      .then(function(j){
+        if(!j||j.ok===false)throw new Error('react');
+      })
+      .catch(function(){
+        const floatsEl=document.getElementById('reactFloats');
+        if(floatsEl){
+          floatsEl.querySelectorAll('.react-float').forEach(function(el){if(el.dataset.id===id)el.remove()});
+        }
+        toast('Could not send reaction. Please try again.');
+      });
   }
 
-  let since=0,polling=false,timer=0;
+  let since=0,polling=false,timer=0,delay=POLL;
+  function schedule(){
+    if(document.hidden)return;
+    clearTimeout(timer);
+    timer=setTimeout(poll,delay);
+  }
   function poll(){
-    if(polling)return;
+    if(polling||document.hidden)return;
     polling=true;
-    fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'poll',since:since,session:session})})
-      .then(function(r){return r.json()})
+    fetchTimeout(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'poll',since:since,session:session})},8000)
+      .then(function(r){if(!r.ok)throw new Error('poll');return r.json()})
       .then(function(j){
         polling=false;
-        if(!j||j.ok===false)return;
+        if(!j||j.ok===false){delay=Math.min(POLL_MAX,delay*2);schedule();return;}
+        delay=POLL;
         if(badge&&typeof j.present==='number')badge.textContent=j.present<=1?'Just you here':j.present+' people here';
         // replay other visitors' reactions; our own are already on screen locally
-        if(j.events)j.events.forEach(function(ev){if(ev.session_id!==session)spawn(ev.emoji,ev.id)});
-        if(typeof j.last==='number'&&j.last>since)since=j.last;
+        if(j.events)j.events.forEach(function(ev){if(!ev.own)spawn(ev.emoji,ev.id)});
+        if(typeof j.last==='number')since=j.last;
+        schedule();
       })
-      .catch(function(){polling=false});
+      .catch(function(){polling=false;delay=Math.min(POLL_MAX,delay*2);schedule()});
   }
 
   function openPanel(){
@@ -1838,10 +1905,9 @@ function popSticker(ev){
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&panel.classList.contains('open'))closePanel()});
 
   poll();
-  timer=setInterval(poll,POLL);
   document.addEventListener('visibilitychange',function(){
-    if(document.hidden){clearInterval(timer);timer=0}
-    else{poll();if(!timer)timer=setInterval(poll,POLL)}
+    if(document.hidden){clearTimeout(timer);timer=0}
+    else if(!timer){delay=POLL;poll()}
   });
 })();
 // journey scroll-spy + progress rail
@@ -2010,14 +2076,16 @@ function popSticker(ev){
   const color=form.querySelector('input[name="gcolor"]');
   const pin=form.querySelector('.gb-pin');
   const MAX=ta?(parseInt(ta.getAttribute('maxlength'),10)||160):160;
+  function glyphs(v){return Array.from(String(v||''));}
   function syncCount(){
-    const len=ta?ta.value.length:0;
+    const len=ta?glyphs(ta.value).length:0;
     if(count)count.textContent=len+'/'+MAX;
     if(pin)pin.disabled=len<2||len>MAX;
   }
   if(ta){
     ta.addEventListener('input',function(){
-      if(ta.value.length>MAX)ta.value=ta.value.slice(0,MAX);
+      const chars=glyphs(ta.value);
+      if(chars.length>MAX)ta.value=chars.slice(0,MAX).join('');
       syncCount();
     });
     syncCount();
@@ -2031,7 +2099,7 @@ function popSticker(ev){
   const checked=chips.find(function(c){return c.getAttribute('aria-checked')==='true'})||chips[0];
   if(checked)paintPaper(checked);
   form.addEventListener('submit',function(e){
-    if(!ta||ta.value.trim().length<2){e.preventDefault();return}
+    if(!ta||glyphs(ta.value.trim()).length<2){e.preventDefault();return}
     if(pin&&pin.dataset.busy){pin.textContent=pin.dataset.busy;pin.setAttribute('aria-busy','true')}
     if(typeof sfx==='function')sfx('click');
   });

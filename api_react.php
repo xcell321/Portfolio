@@ -9,8 +9,13 @@ header('Content-Type: application/json');
 
 $pdo = db_connect();
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !same_origin_post()) {
-  security_log('csrf_fail', ['api' => 'react']);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+  http_response_code(405);
+  echo json_encode(['ok' => false, 'error' => 'Method not allowed']);
+  exit;
+}
+if (!same_origin_post()) {
+  security_log_sampled('csrf_fail', ['api' => 'react']);
   http_response_code(403);
   echo json_encode(['ok' => false]);
   exit;
@@ -46,8 +51,7 @@ if ($action === 'react') {
   exit;
 }
 
-if (!rate_limit('react_poll', 120, 60)
-    || ($session !== '' && !rate_limit_subject('react_poll_session', $session, 90, 60))) {
+if (!rate_limit('react_poll', 120, 60)) {
   security_log('rate_limit', ['bucket' => 'react_poll']);
   http_response_code(429);
   echo json_encode(['ok' => false, 'error' => 'Too many requests. Please wait a moment.']);

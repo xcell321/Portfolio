@@ -52,10 +52,11 @@ function is_https(): bool {
 
 /** Start the session once, before any output, with a safe cookie. */
 function csrf_start(): void {
+  if (!empty($GLOBALS['__portfolio_session_released'])) return;
   if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli' && !headers_sent()) {
     @ini_set('session.use_strict_mode', '1');
     @ini_set('session.use_only_cookies', '1');
-    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => is_https()]);
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/', 'secure' => is_https() || env_is_production()]);
     session_start();
   }
 }
@@ -65,6 +66,13 @@ function csrf_token(): string {
   csrf_start();
   if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
   return $_SESSION['csrf'];
+}
+
+/** Persist session writes and release the lock before rendering the page. */
+function csrf_release(): void {
+  csrf_token();
+  if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+  $GLOBALS['__portfolio_session_released'] = true;
 }
 
 /** Hidden input for forms. */
@@ -91,6 +99,12 @@ function post_string(string $key): ?string {
  * touching php://input, and still bounds the read for chunked requests.
  * Returns null when the body is missing, invalid or over the cap.
  */
+function request_content_length_within(int $maxBytes): bool {
+  $len = $_SERVER['CONTENT_LENGTH'] ?? null;
+  if ($len === null || $len === '') return true;
+  return is_string($len) && ctype_digit($len) && (int)$len <= $maxBytes;
+}
+
 function request_body_raw(int $maxBytes): ?string {
   $len = $_SERVER['CONTENT_LENGTH'] ?? null;
   if ($len !== null && $len !== '') {
@@ -114,6 +128,13 @@ function same_origin_post(): bool {
   if ($origin === '') return true;
   $o = parse_url($origin);
   if (!$o || empty($o['host'])) return false;
-  $oh = strtolower($o['host'] . (isset($o['port']) ? ':' . $o['port'] : ''));
-  return $oh === strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+  $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+  if ($host === '') return false;
+  $hp = parse_url('http://' . $host);
+  if (!$hp || empty($hp['host'])) return false;
+  if (strtolower((string)$hp['host']) !== strtolower((string)$o['host'])) return false;
+  $scheme = strtolower((string)($o['scheme'] ?? ''));
+  $originPort = isset($o['port']) ? (int)$o['port'] : ($scheme === 'https' ? 443 : 80);
+  $requestPort = isset($hp['port']) ? (int)$hp['port'] : (is_https() ? 443 : 80);
+  return $originPort === $requestPort;
 }

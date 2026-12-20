@@ -1,6 +1,8 @@
 # Security: deny direct web access to secrets, VCS metadata, and draft/config docs.
 # Apache 2.4 (XAMPP). Files are matched by name anywhere; directories by request path.
 
+Options -Indexes
+
 <IfModule mod_authz_core.c>
   # Dotfiles and named secret/backup/schema files, in any directory.
   <FilesMatch "(?i)(^\.env(\..*)?$|^\.git.*$|\.sql$|\.bak$)">
@@ -13,12 +15,12 @@
 
   # Directories that must never be served over HTTP (relative to this app's base,
   # so sub-path deployments work and /assets/img/tools/* stays public).
-  RewriteRule ^(?:\.git|\.qoder|\.playwright-cli|\.agents|\.claude|\.cline|\.github|\.reviewer-harness|config|memory|memory-backup|data|tools|docs|verify|bin|lib|skills)(?:/|$) - [F,L,NC]
+  RewriteRule ^(?:\.git|\.qoder|\.playwright-cli|\.agents|\.claude|\.cline|\.github|\.reviewer-harness|config|memory|memory-backup|data|tools|docs|verify|bin|lib|partials|skills)(?:/|$) - [F,L,NC]
 
-  # Force HTTPS. Never reflect an untrusted Host header into a redirect.
+  # Force HTTPS for production hosts; local dev hosts stay on HTTP.
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
-  RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$ [NC]
+  RewriteCond %{HTTP_HOST} !^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$ [NC]
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   # Clean route: /privacy -> privacy.php
   RewriteRule ^privacy/?$ privacy.php [L,QSA]
@@ -29,7 +31,8 @@
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.simpleicons.org https://cdn.jsdelivr.net; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.simpleicons.org https://cdn.jsdelivr.net; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/ https://storage.googleapis.com; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
 
   # HSTS is host-wide; skip local dev hosts so they are not pinned to HTTPS.
   <If "%{HTTP_HOST} !~ m#^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$#i">

@@ -153,7 +153,7 @@ return [
   'contact.f_budget'  => 'Budget',
   'contact.f_msg'     => 'What are you looking to build?',
   'contact.f_send'    => 'Send inquiry',
-  'contact.f_note'    => 'This opens your mail app. Nothing is stored on this site.',
+  'contact.f_note'    => 'With JavaScript on, this opens your email app. With JavaScript off, your message is saved so I can reply by email.',
   'contact.need_chips'   => ['Web app', 'Mobile app', 'UI/UX design', 'Landing page', 'Something else'],
   'contact.budget_chips' => ['Not sure yet'],
   'contact.ok'  => 'Thanks %s! I got your message. I\'ll reply within 1 business day. 💚',

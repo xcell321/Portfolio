@@ -22,13 +22,17 @@ $chunks = $collect['chunks'];
 $excluded = $collect['excluded'];
 $ids = array_column($chunks, 'id');
 
-t('chunks_have_shape', count($chunks) > 0 && !array_filter($chunks, fn($c) => !isset($c['id'], $c['title'], $c['text']) || trim($c['text']) === ''));
+$tokenChunks = knowledge_token_chunks();
+t('token_chunks_have_shape', count($tokenChunks) > 0 && !array_filter($tokenChunks, fn($c) => !isset($c['id'], $c['title'], $c['text']) || trim($c['text']) === ''));
+t('chunks_have_shape', !array_filter($chunks, fn($c) => !isset($c['id'], $c['title'], $c['text']) || trim($c['text']) === ''));
 t('chunk_ids_unique', count($ids) === count(array_unique($ids)));
-t('real_project_included', in_array('project:reviewer-harness', $ids, true));
-t('sample_project_excluded', !in_array('project:project-beta', $ids, true) && !array_filter($chunks, fn($c) => preg_match('/Project Beta|Project Gamma|Project Delta|Sample project/i', $c['text'])));
-t('real_cert_included', in_array('cert:networking-basics', $ids, true));
-t('sample_cert_excluded', !array_filter($chunks, fn($c) => preg_match('/Sample Certificate/i', $c['text'])));
-t('placeholder_rows_reported', count($excluded) >= 6 && !array_filter($excluded, fn($x) => !isset($x['type'], $x['title'], $x['reason'])));
+t('placeholder_rows_reported', !array_filter($excluded, fn($x) => !isset($x['type'], $x['title'], $x['reason']) || $x['reason'] === ''));
+t('placeholder_title_reason', knowledge_placeholder_reason(['title' => 'Project Beta'], 'live_url') !== ''
+  && knowledge_placeholder_reason(['title' => 'Project Gamma'], 'live_url') !== ''
+  && knowledge_placeholder_reason(['title' => 'Project Delta'], 'live_url') !== ''
+  && knowledge_placeholder_reason(['title' => 'Sample Certificate 2'], 'verify_url') !== '');
+t('placeholder_text_reason', knowledge_placeholder_reason(['title' => 'Real title', 'desc' => 'Tell me what to add here'], 'live_url') !== '');
+t('real_row_not_placeholder', knowledge_placeholder_reason(['title' => 'Networking Basics', 'desc' => 'A real credential', 'live_url' => '#'], 'verify_url') === '');
 
 $hash1 = knowledge_source_hash($chunks);
 $changed = $chunks;
@@ -51,6 +55,11 @@ t('below_threshold_returns_empty', knowledge_select_chunks($fake, [0.0, 0.0, 1.0
 t('invalid_index_vectors_rejected', !knowledge_index_valid([
   'source_hash' => 'x', 'embedding_model' => 'm',
   'chunks' => [['id' => 'a', 'title' => 'A', 'text' => 'A', 'vector' => []]],
+]));
+t('associative_vector_rejected', !knowledge_valid_vector(['x' => 1.0, 'y' => 0.0]));
+t('valid_vector_accepted', knowledge_valid_vector([1.0, 0.0, -0.5]));
+t('empty_index_rejected', !knowledge_index_valid([
+  'source_hash' => 'x', 'embedding_model' => 'm', 'chunks' => [],
 ]));
 
 echo "$pass passed, $fail failed\n";

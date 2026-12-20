@@ -3,7 +3,7 @@
 
 /** Escape output. */
 function e($v): string {
-  return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+  return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /** External link attrs — always open in a new tab. */

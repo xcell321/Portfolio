@@ -99,7 +99,7 @@ $techIcon = static function (string $tag): string {
   </section>
 
   <?php if ($next): ?>
-  <a class="case-next" href="case-study.php?p=<?=e($nextSlug)?>">
+  <a class="case-next" href="case-study.php?p=<?=e($nextSlug)?>&amp;id=<?=(int)($next['id'] ?? 0)?>">
     <span>
       <span class="case-next-kicker"><?=e(token('case.next'))?></span>
       <span class="case-next-title"><?=e($next['title'])?></span>

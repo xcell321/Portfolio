@@ -4,11 +4,15 @@ require __DIR__ . '/../lib/helpers.php';
 require __DIR__ . '/../lib/database.php';
 require __DIR__ . '/../lib/admin.php';
 
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 csrf_start();
 $pdo = db_connect();
 $error = '';
 $logged = !empty($_SESSION['admin_id']);
 $idle_seconds = 1800;
+$absolute_seconds = 8 * 3600;
 
 $end_session = static function (): void {
   $_SESSION = [];
@@ -26,12 +30,16 @@ $end_session = static function (): void {
   if (session_status() === PHP_SESSION_ACTIVE) session_destroy();
 };
 
+$timedOut = false;
 if ($logged) {
   $last_seen = (int)($_SESSION['admin_last_seen'] ?? 0);
-  if ($last_seen <= 0 || $last_seen < time() - $idle_seconds) {
-    $end_session();
+  $started = (int)($_SESSION['admin_started_at'] ?? 0);
+  if ($last_seen <= 0 || $last_seen < time() - $idle_seconds || $started <= 0 || $started < time() - $absolute_seconds) {
+    unset($_SESSION['admin_id'], $_SESSION['admin_user'], $_SESSION['admin_started_at'], $_SESSION['admin_last_seen']);
+    session_regenerate_id(true);
     security_log('admin_idle_timeout');
     $logged = false;
+    $timedOut = true;
   } else {
     $_SESSION['admin_last_seen'] = time();
   }
@@ -39,12 +47,20 @@ if ($logged) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+  if ($action !== 'login' && !$logged) {
+    if (!csrf_ok()) {
+      http_response_code(403);
+      exit('Forbidden');
+    }
+    http_response_code(401);
+    exit('Session expired. Please log in again.');
+  }
 
   if ($action === 'login') {
     if (!csrf_ok()) {
       http_response_code(403);
       $error = 'Forbidden';
-    } elseif (!rate_limit('admin_login', 5, 900) || !global_rate_limit('admin_login_global', 30, 900)) {
+    } elseif (!rate_limit('admin_login', 5, 900)) {
       security_log('rate_limit', ['bucket' => 'admin_login']);
       http_response_code(429);
       $error = 'Too many tries. Wait 15 minutes.';
@@ -53,11 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $_SESSION['csrf'] = bin2hex(random_bytes(32));
       $_SESSION['admin_id'] = 1;
       $_SESSION['admin_user'] = 'admin';
+      $_SESSION['admin_started_at'] = time();
       $_SESSION['admin_last_seen'] = time();
       header('Location: ./');
       exit;
     } else {
       security_log('admin_login_fail');
+      if (!global_rate_limit('admin_login_global', 30, 900)) {
+        security_log('admin_login_global_alert', ['window' => '15m']);
+      }
       http_response_code(401);
       $error = 'Wrong password';
     }
@@ -80,22 +100,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       http_response_code(422);
       exit('Invalid note id');
     }
-    admin_delete_note($pdo, (int)$idRaw);
-    header('Location: ./');
-    exit;
+    $deleteError = null;
+    if (admin_delete_note($pdo, (int)$idRaw, $deleteError)) {
+      header('Location: ./');
+      exit;
+    }
+    security_log('admin_delete_fail', ['id' => (int)$idRaw]);
+    http_response_code(500);
+    $error = $deleteError ?? 'Could not delete note.';
   } elseif ($action === 'delete_all' && $logged) {
     if (!csrf_ok()) {
       http_response_code(403);
       exit('Forbidden');
     }
-    admin_delete_all_notes($pdo);
-    header('Location: ./');
-    exit;
+    $deleteAllError = null;
+    admin_delete_all_notes($pdo, $deleteAllError);
+    if ($deleteAllError === null) {
+      header('Location: ./');
+      exit;
+    }
+    security_log('admin_delete_all_fail');
+    http_response_code(500);
+    $error = $deleteAllError;
   }
 
   $logged = !empty($_SESSION['admin_id']);
 }
-$notes = $logged ? admin_notes($pdo) : [];
+$notesError = null;
+$notes = $logged ? admin_notes($pdo, $notesError) : [];
+csrf_release();
 ?>
 <!doctype html>
 <html lang="en">
@@ -133,7 +166,10 @@ $notes = $logged ? admin_notes($pdo) : [];
         <button type="submit" class="btn ghost">Logout</button>
       </form>
     </div>
-    <?php if (!$notes): ?>
+    <?php if ($error !== ''): ?><p class="error" role="alert"><?=e($error)?></p><?php endif; ?>
+    <?php if ($notesError !== null): ?>
+      <p class="error" role="alert"><?=e($notesError)?></p>
+    <?php elseif (!$notes): ?>
       <p class="empty">No notes yet.</p>
     <?php else: ?>
       <ul class="notes">

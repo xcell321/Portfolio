@@ -28,7 +28,7 @@ const outArg = (args.find(a => a.startsWith('--out=')) || '').slice(6);
 async function connect(wantUrl) {
   for (let i = 0; i < 60; i++) {
     try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`, { signal: AbortSignal.timeout(2000) })).json();
       const pages = list.filter(t => t.type === 'page');
       // Chrome briefly exposes an about:blank target next to the real one. Attaching to it
       // makes every later assertion evaluate against an empty page and pass vacuously.
@@ -48,45 +48,78 @@ async function connect(wantUrl) {
 
 function rpc(ws) {
   let id = 0; const pending = new Map();
+  function failAll(reason) {
+    for (const [, p] of pending) { clearTimeout(p.timer); p.reject(new Error(reason)); }
+    pending.clear();
+  }
   ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (m.id && pending.has(m.id)) {
+      const p = pending.get(m.id);
+      pending.delete(m.id);
+      clearTimeout(p.timer);
+      p.resolve(m);
+    }
   };
-  const send = (method, params = {}) => new Promise(res => {
-    const n = ++id; pending.set(n, res); ws.send(JSON.stringify({ id: n, method, params }));
+  ws.onclose = () => failAll('CDP connection closed');
+  ws.onerror = () => failAll('CDP connection error');
+  const send = (method, params = {}, timeout = 15000) => new Promise((resolve, reject) => {
+    const n = ++id;
+    const timer = setTimeout(() => {
+      pending.delete(n);
+      reject(new Error(`CDP timeout: ${method}`));
+    }, timeout);
+    pending.set(n, { resolve, reject, timer });
+    try { ws.send(JSON.stringify({ id: n, method, params })); }
+    catch (e) { clearTimeout(timer); pending.delete(n); reject(new Error(`CDP send failed: ${method}`)); }
   });
   return { send };
 }
 
 async function open(url) {
   const profile = mkdtempSync(join(tmpdir(), 'motion-cdp-'));
-  const flags = [
-    '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
-    `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-    '--window-size=1440,900', '--force-device-scale-factor=1',
-    '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions',
-  ];
-  if (REDUCED) flags.push('--force-prefers-reduced-motion');
-  const proc = spawn(CHROME, [...flags, url], { stdio: 'ignore' });
-  proc.on('error', () => { throw new Error(`chrome not found at ${CHROME} — set CHROME env`); });
-  const ws = await connect(url);
-  const { send } = rpc(ws);
-  await send('Runtime.enable'); await send('Page.enable'); await send('DOM.enable');
-  const here = await send('Runtime.evaluate', { expression: 'location.href', returnByValue: true });
-  if (!String(here.result?.result?.value || '').startsWith('http')) await send('Page.navigate', { url });
-  for (let i = 0; i < 40; i++) {
-    const r = await send('Runtime.evaluate', { expression: 'document.readyState', returnByValue: true });
-    if (r.result?.result?.value === 'complete') break;
-    await new Promise(r => setTimeout(r, 250));
-  }
-  await new Promise(r => setTimeout(r, REDUCED ? 1200 : 3000));
-  const ev = async expr => {
-    const r = await send('Runtime.evaluate', { expression: `(${expr})()`, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'eval error');
-    return r.result?.result?.value;
+  let proc = null;
+  let ws = null;
+  let closed = false;
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    try { if (ws) ws.close(); } catch {}
+    try { if (proc) proc.kill(); } catch {}
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {}
   };
-  const close = () => { try { ws.close(); } catch {} try { proc.kill(); } catch {} try { rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {} };
-  return { send, ev, close };
+  try {
+    const flags = [
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+      `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
+      '--window-size=1440,900', '--force-device-scale-factor=1',
+      '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions',
+    ];
+    if (REDUCED) flags.push('--force-prefers-reduced-motion');
+    proc = spawn(CHROME, [...flags, url], { stdio: 'ignore' });
+    proc.on('error', () => {});
+    ws = await connect(url);
+    const { send } = rpc(ws);
+    await send('Runtime.enable'); await send('Page.enable'); await send('DOM.enable');
+    const here = await send('Runtime.evaluate', { expression: 'location.href', returnByValue: true });
+    if (!String(here.result?.result?.value || '').startsWith('http')) await send('Page.navigate', { url });
+    for (let i = 0; i < 40; i++) {
+      const r = await send('Runtime.evaluate', { expression: 'document.readyState', returnByValue: true });
+      if (r.result?.result?.value === 'complete') break;
+      await new Promise(r => setTimeout(r, 250));
+    }
+    await new Promise(r => setTimeout(r, REDUCED ? 1200 : 3000));
+    const ev = async expr => {
+      const r = await send('Runtime.evaluate', { expression: `(${expr})()`, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'eval error');
+      return r.result?.result?.value;
+    };
+    return { send, ev, close: cleanup };
+  } catch (e) {
+    cleanup();
+    throw e;
+  }
 }
 
 // ---------- measurement ----------
@@ -140,9 +173,11 @@ const DUMP = `() => {
 
 async function dump(url) {
   const { ev, close } = await open(url);
-  const data = await ev(DUMP);
-  close();
-  return data;
+  try {
+    return await ev(DUMP);
+  } finally {
+    close();
+  }
 }
 
 function diff(ref, ours) {
@@ -187,6 +222,7 @@ const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 
 async function checkSite(url) {
   const { ev, send, close } = await open(url);
+  try {
   const d = await ev(DUMP);
   const byId = Object.fromEntries(d.ids.map(i => [i.id, i]));
   const byText = t => d.text.find(x => x.t.toLowerCase().includes(t.toLowerCase()));
@@ -522,8 +558,10 @@ async function checkSite(url) {
     } else check('REDUCED skill card still opens on hover', false, 'no #skCard or no JavaScript word');
   }
 
-  close();
   return d;
+  } finally {
+    close();
+  }
 }
 
 async function checkFooter(url) {
@@ -604,42 +642,47 @@ async function checkFooter(url) {
 
 async function shot(url, outDir, sections, hover) {
   const { ev, send, close } = await open(url);
-  mkdirSync(outDir, { recursive: true });
-  await ev(`() => { if (window.lenis) window.lenis.stop(); return 1; }`);
-  for (const id of sections) {
-    const y = await ev(`() => { const el = document.getElementById(${JSON.stringify(id)}); return el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - 40) : null; }`);
-    if (y === null) { console.log('  SKIP', id); continue; }
-    await ev(`() => { window.scrollTo(0, ${y}); document.querySelectorAll('.rv,.rv-pop').forEach(e => e.classList.add('vis')); return 1; }`);
-    await new Promise(r => setTimeout(r, 800));
-    if (hover) {
-      // a hover-only surface cannot be photographed; drive a real mouse onto the word.
-      // The word is far below the section top, so scroll to it, not to the section.
-      const p = await ev(`() => {
-        const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === ${JSON.stringify(hover)});
-        if (!w) return null;
-        window.scrollTo(0, Math.max(0, w.getBoundingClientRect().top + scrollY - 300));
-        return 1;
-      }`);
-      if (!p) { console.log('  no word', hover); }
-      else {
-        await new Promise(r => setTimeout(r, 400));
-        const c = await ev(`() => { const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === ${JSON.stringify(hover)}); const r = w.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }`);
-        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
-        await new Promise(r => setTimeout(r, 250));
+  try {
+    mkdirSync(outDir, { recursive: true });
+    await ev(`() => { if (window.lenis) window.lenis.stop(); return 1; }`);
+    for (const id of sections) {
+      const y = await ev(`() => { const el = document.getElementById(${JSON.stringify(id)}); return el ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - 40) : null; }`);
+      if (y === null) { console.log('  SKIP', id); continue; }
+      await ev(`() => { window.scrollTo(0, ${y}); document.querySelectorAll('.rv,.rv-pop').forEach(e => e.classList.add('vis')); return 1; }`);
+      await new Promise(r => setTimeout(r, 800));
+      if (hover) {
+        // a hover-only surface cannot be photographed; drive a real mouse onto the word.
+        // The word is far below the section top, so scroll to it, not to the section.
+        const p = await ev(`() => {
+          const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === ${JSON.stringify(hover)});
+          if (!w) return null;
+          window.scrollTo(0, Math.max(0, w.getBoundingClientRect().top + scrollY - 300));
+          return 1;
+        }`);
+        if (!p) { console.log('  no word', hover); }
+        else {
+          await new Promise(r => setTimeout(r, 400));
+          const c = await ev(`() => { const w = [...document.querySelectorAll('.sk-word')].find(e => e.dataset.tech === ${JSON.stringify(hover)}); const r = w.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }`);
+          await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
+          await new Promise(r => setTimeout(r, 250));
+        }
       }
+      const img = await send('Page.captureScreenshot', { format: 'png' });
+      const f = join(outDir, `shot_${id}.png`);
+      writeFileSync(f, Buffer.from(img.result?.data, 'base64'));
+      console.log('  shot', f);
     }
-    const img = await send('Page.captureScreenshot', { format: 'png' });
-    const f = join(outDir, `shot_${id}.png`);
-    writeFileSync(f, Buffer.from(img.result?.data, 'base64'));
-    console.log('  shot', f);
+  } finally {
+    close();
   }
-  close();
 }
 
 // ---------- main ----------
 if (mode === 'dump') {
   const data = await dump(urlArg || MINE);
   const file = outArg || `verify/out/${(urlArg || 'mine').replace(/[^a-z0-9]+/gi, '_')}.json`;
+  if (!outArg) mkdirSync('verify/out', { recursive: true });
+  mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, JSON.stringify(data, null, 1));
   console.log(`dumped ${data.text.length} text nodes, ${data.ids.length} ids, ${data.cards.length} cards -> ${file}`);
 } else if (mode === 'diff') {

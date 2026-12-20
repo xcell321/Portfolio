@@ -5,9 +5,6 @@ function fallback_projects(): array {
   return [
     ['id'=>5,'num'=>'01','role'=>'Open Source · Developer Tooling','year'=>'2026','title'=>'reviewer-harness','desc'=>'One harness for every AI coding agent — guardrail rules and skills synced to 8 runtimes.','long_desc'=>'reviewer-harness is a zero-dependency Node.js CLI that writes anti-breakage rules, skills and prompts into each AI coding runtime\'s native format. One config syncs 15 skills and 6 rules to Claude Code, OpenCode, Gemini CLI, Cline and four more, with a secret scan that blocks the sync if a key leaks.','tags'=>'Node.js,JavaScript,CSS','live_url'=>'https://reviewer-harness-landing.vercel.app/','case_url'=>'https://reviewer-harness-landing.vercel.app/','icon'=>'shield','image'=>'assets/img/work/reviewer-harness.webp','image_mobile'=>'assets/img/work/reviewer-harness-mobile.webp'],
     ['id'=>1,'num'=>'02','role'=>'Developer · Full Stack','year'=>'2026','title'=>'Remotee','desc'=>'One remote. Every device. Control it all from your browser.','long_desc'=>'Remotee consolidates control of the devices you use every day into a single browser-based remote. Setup, pairing, and command dispatch share one surface, backed by a PHP, MySQL, CSS, and JavaScript stack designed to stay fast, secure, and easy to maintain.','tags'=>'PHP,MySQL,CSS,JavaScript','live_url'=>'https://remotee.infinityfreeapp.com/','case_url'=>'https://remotee.infinityfreeapp.com/','icon'=>'mobile','image'=>'assets/img/work/remotee.png','image_mobile'=>'assets/img/work/remotee-mobile.png'],
-    ['id'=>2,'num'=>'03','role'=>'Freelance · Web App','year'=>'2025','title'=>'Project Beta','desc'=>'Sample project. Tell me what to add here.','tags'=>'PHP,JavaScript,CSS','live_url'=>'#','case_url'=>'#','icon'=>'chart'],
-    ['id'=>3,'num'=>'04','role'=>'Personal · UI/UX','year'=>'2025','title'=>'Project Gamma','desc'=>'Sample project. Every description is yours to edit.','tags'=>'Figma,PHP,MySQL','live_url'=>'#','case_url'=>'#','icon'=>'note'],
-    ['id'=>4,'num'=>'05','role'=>'Client Work · Website','year'=>'2024','title'=>'Project Delta','desc'=>'Sample project for a client portfolio showcase.','tags'=>'PHP,Bootstrap,MySQL','live_url'=>'#','case_url'=>'#','icon'=>'building'],
   ];
 }
 
@@ -43,18 +40,16 @@ function get_timeline(?PDO $pdo): array {
 function get_certs(?PDO $pdo): array {
   $fb = [
     ['title'=>'Networking Basics','org'=>'Cisco Networking Academy','date'=>'Dec 2026','verify_url'=>'https://www.credly.com/badges/e6e8db69-3c4c-4ac8-a24c-b4ac87b1e005/public_url','image'=>'assets/certs/networking-basics-certificate.png','icon'=>'award'],
-    ['title'=>'Sample Certificate 2','org'=>'IBM SkillsBuild','date'=>'Feb 2026','verify_url'=>'#','icon'=>'bot'],
-    ['title'=>'Sample Certificate 3','org'=>'Cisco × IBM','date'=>'Feb 2026','verify_url'=>'#','icon'=>'brain'],
-    ['title'=>'Sample Certificate 4','org'=>'Cisco Networking','date'=>'Jan 2026','verify_url'=>'#','icon'=>'chart'],
   ];
   if (!$pdo) return $fb;
   try { $r = $pdo->query("SELECT * FROM certificates ORDER BY id ASC")->fetchAll(); return $r ?: $fb; }
   catch (Exception $ex) { return $fb; }
 }
 
-function get_guestbook(?PDO $pdo, int $limit = 24): array {
+function get_guestbook(?PDO $pdo, int $limit = 500): array {
   if (!$pdo) return [];
-  try { return $pdo->query("SELECT * FROM guestbook ORDER BY id DESC LIMIT " . (int)$limit)->fetchAll(); }
+  $limit = max(1, min(500, $limit));
+  try { return $pdo->query("SELECT * FROM guestbook ORDER BY id DESC LIMIT " . $limit)->fetchAll(); }
   catch (Exception $ex) { return []; }
 }
 
@@ -83,17 +78,26 @@ function save_guestbook(?PDO $pdo, string $name, string $msg, string $color = 'l
  * @return list<array{title:string, img:string, url:string}>
  */
 function tech_usage(string $word, array $projects, int $max = 2): array {
+  static $tagMemo = [], $fileMemo = [], $resultMemo = [];
   $w = strtolower(trim($word));
   if ($w === '') return [];
+  $key = $w . '|' . $max . '|' . count($projects) . '|' . (string)($projects[0]['id'] ?? '') . '|' . (string)($projects[0]['title'] ?? '');
+  if (isset($resultMemo[$key])) return $resultMemo[$key];
   $out = [];
   foreach ($projects as $p) {
-    $tags = array_map(static fn($t) => strtolower(trim($t)), explode(',', (string)($p['tags'] ?? '')));
-    if (!in_array($w, $tags, true)) continue;
+    $rawTags = (string)($p['tags'] ?? '');
+    if (!isset($tagMemo[$rawTags])) {
+      $tagMemo[$rawTags] = array_map(static fn($t) => strtolower(trim($t)), explode(',', $rawTags));
+    }
+    if (!in_array($w, $tagMemo[$rawTags], true)) continue;
     $img = trim((string)($p['image'] ?? ''));
-    if ($img === '' || !is_file(__DIR__ . '/../' . $img)) continue;
+    if ($img === '') continue;
+    if (!isset($fileMemo[$img])) $fileMemo[$img] = is_file(__DIR__ . '/../' . $img);
+    if (!$fileMemo[$img]) continue;
     $out[] = ['title' => (string)($p['title'] ?? ''), 'img' => $img, 'url' => trim((string)($p['live_url'] ?? ''))];
     if (count($out) >= $max) break;
   }
+  $resultMemo[$key] = $out;
   return $out;
 }
 

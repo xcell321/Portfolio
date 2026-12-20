@@ -11,17 +11,21 @@ $slug = static function (string $t): string {
 
 $pdo      = db_connect();
 $projects = array_values(get_projects($pdo));
-$wanted   = trim((string)($_GET['p'] ?? $_GET['project'] ?? ''));
-$wantedId = trim((string)($_GET['id'] ?? ''));
+$wantedRaw = $_GET['p'] ?? $_GET['project'] ?? '';
+$wantedIdRaw = $_GET['id'] ?? '';
+$wanted   = is_string($wantedRaw) ? trim($wantedRaw) : '';
+$wantedId = is_string($wantedIdRaw) ? trim($wantedIdRaw) : '';
 
 $current = null;
 $index   = 0;
-foreach ($projects as $i => $p) {
-  if (($wanted !== '' && $slug((string)$p['title']) === $slug($wanted))
-      || ($wantedId !== '' && (string)($p['id'] ?? '') === $wantedId)) {
-    $current = $p;
-    $index   = $i;
-    break;
+if ($wantedId !== '') {
+  foreach ($projects as $i => $p) {
+    if ((string)($p['id'] ?? '') === $wantedId) { $current = $p; $index = $i; break; }
+  }
+}
+if ($current === null && $wanted !== '') {
+  foreach ($projects as $i => $p) {
+    if ($slug((string)$p['title']) === $slug($wanted)) { $current = $p; $index = $i; break; }
   }
 }
 

@@ -14,26 +14,54 @@ if ($method !== 'POST') {
   exit;
 }
 if (!same_origin_post()) {
-  security_log('csrf_fail', ['api' => 'chat']);
+  security_log_sampled('csrf_fail', ['api' => 'chat']);
   http_response_code(403);
   header('Content-Type: application/json');
   echo json_encode(['error' => 'Forbidden']);
   exit;
 }
-if (!rate_limit('ai_chat', 30, 600) || !rate_limit('ai_chat_burst', 3, 10)
-    || !rate_limit('ai_chat_day', 100, 86400) || !global_rate_limit('ai_global_day', 1000, 86400)) {
-  security_log('rate_limit', ['bucket' => 'ai_chat']);
-  http_response_code(429);
-  header('Content-Type: application/json');
-  echo json_encode(['error' => 'Too many requests. Please wait a moment and try again.']);
-  exit;
-}
-
 $rawBody = request_body_raw(262144);
 if ($rawBody === null) {
   http_response_code(413);
   header('Content-Type: application/json');
   echo json_encode(['error' => 'Request body too large.']);
+  exit;
+}
+
+$in    = json_decode($rawBody, true);
+$msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] : [];
+$history = [];
+foreach ($msgs as $m) {
+  if (!is_array($m)) continue;
+  $roleRaw = strtolower(trim((string)($m['role'] ?? 'user')));
+  if ($roleRaw === 'system') continue;
+  $role = in_array($roleRaw, ['assistant', 'model', 'ai'], true) ? 'assistant' : 'user';
+  $content = $m['content'] ?? null;
+  if (!is_string($content)) continue;
+  $text = trim($content);
+  if ($text === '') continue;
+  if (mb_strlen($text, 'UTF-8') > 4000) $text = mb_substr($text, 0, 4000, 'UTF-8');
+  $history[] = ['role' => $role, 'content' => $text];
+}
+if (count($history) > 20) $history = array_slice($history, -20);
+$lastUser = '';
+for ($i = count($history) - 1; $i >= 0; $i--) {
+  if ($history[$i]['role'] === 'user') { $lastUser = $history[$i]['content']; break; }
+}
+if ($lastUser === '') {
+  http_response_code(400);
+  header('Content-Type: application/json');
+  echo json_encode(['error' => 'Please type a message first.']);
+  exit;
+}
+
+// Reject bad input before consuming quota; hit the narrowest bucket first.
+if (!rate_limit('ai_chat_burst', 3, 10) || !rate_limit('ai_chat', 30, 600)
+    || !rate_limit('ai_chat_day', 100, 86400) || !global_rate_limit('ai_global_day', 1000, 86400)) {
+  security_log('rate_limit', ['bucket' => 'ai_chat']);
+  http_response_code(429);
+  header('Content-Type: application/json');
+  echo json_encode(['error' => 'Too many requests. Please wait a moment and try again.']);
   exit;
 }
 
@@ -45,7 +73,12 @@ while (ob_get_level() > 0) { ob_end_flush(); }
 ob_implicit_flush(true);
 
 function sse_data($payload): void {
-  echo 'data: ' . (is_string($payload) ? $payload : json_encode($payload)) . "\n\n";
+  if (is_string($payload)) $out = $payload;
+  else {
+    $out = json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE);
+    if (!is_string($out)) $out = '{"error":"The AI assistant is unavailable right now."}';
+  }
+  echo 'data: ' . $out . "\n\n";
   @flush();
 }
 function sse_text(string $t): void { sse_data(['t' => $t]); }
@@ -60,46 +93,34 @@ if ($key === '') {
   exit;
 }
 
-$in    = json_decode($rawBody, true);
-$msgs  = (is_array($in) && is_array($in['messages'] ?? null)) ? $in['messages'] : [];
-
-$turns = [];
-foreach ($msgs as $m) {
-  if (!is_array($m)) continue;
-  $content = $m['content'] ?? null;
-  if (!is_string($content)) continue;
-  $text = trim($content);
-  if ($text === '') continue;
-  if (strlen($text) > 4000) $text = substr($text, 0, 4000);
-  // Never trust a client-supplied role: every turn is visitor input.
-  $turns[] = $text;
-}
-if (count($turns) > 20) $turns = array_slice($turns, -20);
-if (!$turns) {
-  sse_error('Please type a message first.');
-  sse_done();
-  exit;
-}
-
-$context = ai_retrieve_context($turns[count($turns) - 1], $key);
+$context = ai_retrieve_context($lastUser, $key);
 $system  = ai_system_prompt($context);
 
 if ($provider === 'groq') {
   $model = ai_groq_model($key);
   $url   = ai_groq_base() . '/chat/completions';
+  $chatMessages = [['role' => 'system', 'content' => $system]];
+  foreach ($history as $h) {
+    $chatMessages[] = ['role' => $h['role'], 'content' => $h['content']];
+  }
   $body  = json_encode([
     'model'       => $model,
-    'messages'    => array_merge(
-      [['role' => 'system', 'content' => $system]],
-      array_map(fn(string $t) => ['role' => 'user', 'content' => $t], $turns)
-    ),
+    'messages'    => $chatMessages,
     'temperature' => 0.4,
     'max_tokens'  => 2048,
     'stream'      => true,
-  ]);
+  ], JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($body)) {
+    sse_error('The AI assistant is unavailable right now.');
+    sse_done();
+    exit;
+  }
   $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $key];
 } else {
-  $contents = array_map(fn(string $t) => ['role' => 'user', 'parts' => [['text' => $t]]], $turns);
+  $contents = array_map(
+    fn(array $h) => ['role' => $h['role'] === 'assistant' ? 'model' : 'user', 'parts' => [['text' => $h['content']]]],
+    $history
+  );
   $base  = rtrim((string)env_get('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com/v1beta'), '/');
   $model = ai_model($key);
   $url   = $base . '/models/' . $model . ':streamGenerateContent?alt=sse';
@@ -107,12 +128,22 @@ if ($provider === 'groq') {
     'systemInstruction' => ['parts' => [['text' => $system]]],
     'contents'          => $contents,
     'generationConfig'  => ['temperature' => 0.4, 'maxOutputTokens' => 2048],
-  ]);
+  ], JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($body)) {
+    sse_error('The AI assistant is unavailable right now.');
+    sse_done();
+    exit;
+  }
   $headers = ['Content-Type: application/json', 'x-goog-api-key: ' . $key];
 }
 
 $buf = ''; $sawText = false; $errored = false;
-$ch = curl_init($url);
+$ch = function_exists('curl_init') ? curl_init($url) : false;
+if ($ch === false) {
+  sse_error('The AI assistant is unavailable right now.');
+  sse_done();
+  exit;
+}
 curl_setopt_array($ch, [
   CURLOPT_POST           => true,
   CURLOPT_HTTPHEADER     => $headers,
@@ -122,8 +153,10 @@ curl_setopt_array($ch, [
   CURLOPT_LOW_SPEED_LIMIT => 1,
   CURLOPT_LOW_SPEED_TIME  => 30,
   CURLOPT_WRITEFUNCTION  => function ($ch, $chunk) use (&$buf, &$sawText, &$errored, $provider) {
+    if (connection_aborted()) return -1;
     $buf .= $chunk;
     while (($pos = strpos($buf, "\n")) !== false) {
+      if (connection_aborted()) return -1;
       $line = trim(substr($buf, 0, $pos));
       $buf  = substr($buf, $pos + 1);
       if ($line === '' || strncmp($line, 'data:', 5) !== 0) continue;
@@ -137,10 +170,18 @@ curl_setopt_array($ch, [
         $errored = true;
         return -1;
       }
-      $t = $provider === 'groq'
-        ? ($j['choices'][0]['delta']['content'] ?? '')
-        : ($j['candidates'][0]['content']['parts'][0]['text'] ?? '');
-      if ($t !== '') { $sawText = true; sse_text((string)$t); }
+      $t = '';
+      if ($provider === 'groq') {
+        $t = (string)($j['choices'][0]['delta']['content'] ?? '');
+      } else {
+        $parts = $j['candidates'][0]['content']['parts'] ?? [];
+        if (is_array($parts)) {
+          foreach ($parts as $part) {
+            if (is_array($part) && isset($part['text']) && is_string($part['text'])) $t .= $part['text'];
+          }
+        }
+      }
+      if ($t !== '') { $sawText = true; sse_text($t); }
     }
     return strlen($chunk);
   },
@@ -150,12 +191,14 @@ $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 $cerr = curl_error($ch);
 curl_close($ch);
 
-if (!$errored) {
-  if ($ok === false && $cerr !== '') {
+if (!$errored && !$sawText) {
+  if ($ok === false) {
     sse_error('The AI assistant is unavailable right now.');
-  } elseif (!$sawText && $code >= 400) {
+  } elseif ($code >= 400) {
     sse_error(ai_map_error($code));
-  } elseif (!$sawText && $code >= 200 && $code < 300) {
+  } elseif ($code >= 300) {
+    sse_error(ai_map_error($code));
+  } else {
     sse_error('The AI assistant returned an empty response.');
   }
 }

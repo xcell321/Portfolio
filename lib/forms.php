@@ -4,15 +4,20 @@
 function contact_post_result(?PDO $pdo): string {
   if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['contact'])) return '';
   $msg_ok = '';
+  if (!request_content_length_within(32768)) {
+    security_log('invalid_form', ['form' => 'contact', 'reason' => 'too_large']);
+    http_response_code(413);
+    return token('contact.err');
+  }
   if (!csrf_ok()) {
-    security_log('csrf_fail', ['form' => 'contact']);
+    security_log_sampled('csrf_fail', ['form' => 'contact']);
     http_response_code(403);
     $msg_ok = token('contact.err');
   } elseif (($_SESSION['last_contact'] ?? 0) > time() - 30) {
     security_log('rate_limit', ['bucket' => 'contact_session']);
     http_response_code(429);
     $msg_ok = token('contact.err');
-  } elseif (!rate_limit('contact', 10, 3600)) {
+  } elseif (!rate_limit('contact', 10, 3600) || !global_rate_limit('contact_global', 60, 3600)) {
     security_log('rate_limit', ['bucket' => 'contact']);
     http_response_code(429);
     $msg_ok = token('contact.err');
@@ -26,7 +31,13 @@ function contact_post_result(?PDO $pdo): string {
         http_response_code(422);
         return token('contact.err');
       }
-      $data[$field] = mb_substr(trim($raw), 0, $max);
+      $value = trim($raw);
+      if (mb_strlen($value, 'UTF-8') > $max) {
+        security_log('invalid_form', ['form' => 'contact', 'field' => $field, 'reason' => 'too_long']);
+        http_response_code(422);
+        return token('contact.err');
+      }
+      $data[$field] = $value;
     }
     if ($data['name'] && $data['message'] && filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
       if (save_message($pdo, $data)) {
@@ -65,15 +76,19 @@ function guestbook_post_action(?PDO $pdo): void {
     'gmsg' => is_string($gmsgRaw) ? mb_substr(trim($gmsgRaw), 0, $maxNote) : '',
     'gcolor' => is_string($gcolorRaw) ? $gcolorRaw : '',
   ];
+  if (!request_content_length_within(32768)) {
+    security_log('invalid_form', ['form' => 'gbook', 'reason' => 'too_large']);
+    guestbook_flash_redirect('error', sprintf(token('guest.err_invalid'), $maxNote), $old);
+  }
   if (!csrf_ok()) {
-    security_log('csrf_fail', ['form' => 'gbook']);
+    security_log_sampled('csrf_fail', ['form' => 'gbook']);
     guestbook_flash_redirect('error', token('guest.err_csrf'));
   }
   if (($_SESSION['last_gbook'] ?? 0) > time() - 30) {
     security_log('rate_limit', ['bucket' => 'gbook_session']);
     guestbook_flash_redirect('error', token('guest.err_rate'), $old);
   }
-  if (!rate_limit('gbook', 10, 600)) {
+  if (!rate_limit('gbook', 10, 600) || !global_rate_limit('gbook_global', 120, 600)) {
     security_log('rate_limit', ['bucket' => 'gbook']);
     guestbook_flash_redirect('error', token('guest.err_rate'), $old);
   }
@@ -81,8 +96,14 @@ function guestbook_post_action(?PDO $pdo): void {
     security_log('invalid_form', ['form' => 'gbook']);
     guestbook_flash_redirect('error', sprintf(token('guest.err_invalid'), $maxNote), $old);
   }
-  $gname = $old['gname'];
-  $gmsg  = $old['gmsg'];
+  $gnameTrim = trim($gnameRaw);
+  $gmsgTrim  = trim($gmsgRaw);
+  if (mb_strlen($gnameTrim, 'UTF-8') > $maxName || mb_strlen($gmsgTrim, 'UTF-8') > $maxNote) {
+    security_log('invalid_form', ['form' => 'gbook', 'reason' => 'too_long']);
+    guestbook_flash_redirect('error', sprintf(token('guest.err_invalid'), $maxNote), $old);
+  }
+  $gname = $gnameTrim;
+  $gmsg  = $gmsgTrim;
   // Papers are a closed set: anything outside the palette lands on the first one.
   $papers = array_keys((array)token('guest.papers'));
   $gcolor = in_array($gcolorRaw, $papers, true) ? $gcolorRaw : ($papers[0] ?? 'lime');

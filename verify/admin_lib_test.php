@@ -39,7 +39,9 @@ try {
 
   t('notes_newest_first', ((int)(admin_notes($pdo)[0]['id'] ?? 0)) === $id2);
 
-  t('delete_note_true', admin_delete_note($pdo, $id1) === true && !in_array($id1, array_column(admin_notes($pdo), 'id'), true));
+  $deleted = admin_delete_note($pdo, $id1);
+  $afterDeleteIds = array_map('intval', array_column(admin_notes($pdo), 'id'));
+  t('delete_note_true', $deleted === true && !in_array($id1, $afterDeleteIds, true));
   t('delete_missing_false', admin_delete_note($pdo, 999999999) === false);
   t('delete_all_count_and_empty', admin_delete_all_notes($pdo) >= 1 && admin_notes($pdo) === []);
 } finally {
