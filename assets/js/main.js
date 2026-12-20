@@ -1612,7 +1612,7 @@ function popSticker(ev){
   // Streams SSE deltas from local assistant.php on localhost, or Vercel serverless in prod.
   const MAX_TURNS=20, MAX_STORED=60;
   const IS_LOCAL_HOST=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
-  const AI_ENDPOINT=IS_LOCAL_HOST?'assistant.php':(window.PORTFOLIO_AI_URL||'https://portfolio-ai-chatbot.vercel.app/api/assistant');
+  const AI_ENDPOINT=IS_LOCAL_HOST?'assistant.php':(window.PORTFOLIO_AI_URL||'https://portfolio-ai-chatbot-three.vercel.app/api/assistant');
   async function askAI(payload,onDelta){
     const ctrl=new AbortController();
     let timer=0;

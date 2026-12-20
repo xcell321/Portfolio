@@ -173,6 +173,7 @@ function knowledge_collect(?PDO $pdo): array {
     return $n === 1 ? $base : $base . ':' . $n;
   };
 
+  $projectSummaries = [];
   foreach (get_projects($pdo) as $p) {
     $title = trim((string)($p['title'] ?? ''));
     $reason = knowledge_placeholder_reason($p, 'live_url');
@@ -181,11 +182,13 @@ function knowledge_collect(?PDO $pdo): array {
       $excluded[] = ['type' => 'project', 'title' => $title !== '' ? $title : '(untitled)', 'reason' => $reason];
       continue;
     }
+    $summary = trim((string)($p['desc'] ?? ($p['summary'] ?? '')));
+    $projectSummaries[] = $summary !== '' ? ($title . ' — ' . $summary) : $title;
     $lines = ['Project: ' . $title];
     foreach ([
       'Role' => $p['role'] ?? '',
       'Year' => $p['year'] ?? '',
-      'Summary' => $p['desc'] ?? ($p['summary'] ?? ''),
+      'Summary' => $summary,
       'Details' => $p['long_desc'] ?? '',
       'Tech stack' => $p['tags'] ?? '',
       'Live URL' => $p['live_url'] ?? '',
@@ -198,6 +201,16 @@ function knowledge_collect(?PDO $pdo): array {
       'title' => 'Project: ' . $title,
       'text' => implode("\n", $lines),
     ];
+  }
+  if ($projectSummaries) {
+    $overviewLine = "Edsiel's shipped and selected projects:\n- " . implode("\n- ", $projectSummaries);
+    foreach ($chunks as &$c) {
+      if ($c['id'] === 'work-overview') {
+        $c['text'] .= "\n" . $overviewLine;
+        break;
+      }
+    }
+    unset($c);
   }
 
   $timeline = get_timeline($pdo);

@@ -44,8 +44,21 @@ $statusNow   = $statusLines[intdiv($statusHour, 6) % max(1, count($statusLines))
           <text><textPath href="#cir"><?=e(token('hero.sticker'))?></textPath></text></svg>
           <span class="wave">👋</span>
         </div>
+        <?php
+        $heroPhotoSrc = static function (string $key): string {
+          $src = (string)token($key);
+          if ($src !== '' && !str_contains($src, '?')) {
+            $fs = __DIR__ . '/../' . ltrim($src, '/');
+            if (is_file($fs)) {
+              $mtime = @filemtime($fs);
+              if (is_int($mtime) && $mtime > 0) $src .= '?v=' . $mtime;
+            }
+          }
+          return $src;
+        };
+        ?>
         <div class="photo-card" id="photoCard" title="<?=e(token('hero.hover'))?>">
-          <div class="photo"><img class="layer top" draggable="false" src="<?=e(token('photo.duty'))?>" style="object-position:<?=e(token('photo.duty_pos'))?>;--z:1.5" alt="<?=e(token('owner_name'))?> on duty"><img class="layer bot" draggable="false" src="<?=e(token('photo.off'))?>" style="object-position:<?=e(token('photo.off_pos'))?>;--z:1.1" alt="<?=e(token('owner_name'))?> off duty"><div class="photo-glow" id="photoGlow" aria-hidden="true"></div><div class="photo-foot"><div><b><?=e(token('owner_name'))?></b><small><?=e(token('role'))?></small></div><span class="onduty" id="dutyBadge" data-on="<?=e(token('hero.duty_on'))?>" data-off="<?=e(token('hero.duty_off'))?>"><?=e(token('hero.duty_on'))?></span></div></div>
+          <div class="photo"><img class="layer top" draggable="false" src="<?=e($heroPhotoSrc('photo.duty'))?>" style="object-position:<?=e(token('photo.duty_pos'))?>;--z:1.5" alt="<?=e(token('owner_name'))?> on duty"><img class="layer bot" draggable="false" src="<?=e($heroPhotoSrc('photo.off'))?>" style="object-position:<?=e(token('photo.off_pos'))?>;--z:1.1" alt="<?=e(token('owner_name'))?> off duty"><div class="photo-glow" id="photoGlow" aria-hidden="true"></div><div class="photo-foot"><div><b><?=e(token('owner_name'))?></b><small><?=e(token('role'))?></small></div><span class="onduty" id="dutyBadge" data-on="<?=e(token('hero.duty_on'))?>" data-off="<?=e(token('hero.duty_off'))?>"><?=e(token('hero.duty_on'))?></span></div></div>
         </div>
         <p class="hoverme" aria-hidden="true"><svg viewBox="0 0 40 30" fill="none" aria-hidden="true"><path d="M38 25C24 27 10 21 8 4m0 0-5 6m5-6 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><?=e(token('hero.hover'))?></p>
       </div>

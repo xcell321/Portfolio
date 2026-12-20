@@ -168,8 +168,8 @@ test('streamChat retries timeout and falls back across models and providers', as
   assert.equal(result.provider, 'gemini');
   assert.equal(streamed, 'Hello from Gemini!');
   assert.deepEqual(calls, [
-    'groq/llama-3.1-8b-instant',
-    'groq/llama-3.1-8b-instant',
+    'groq/openai/gpt-oss-20b',
+    'groq/openai/gpt-oss-20b',
     'gemini/gemini-2.5-flash',
   ]);
   assert.equal(logs.some((l) => l.includes('gsk_test_key_12345')), false);

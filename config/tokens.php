@@ -34,7 +34,7 @@ return [
 
   // hero photos — save files to assets/img/ with these names
   'photo.duty' => 'assets/img/me-duty.jpg',
-  'photo.off'  => 'assets/img/me-off.jpg',
+  'photo.off'  => 'assets/img/me-off.webp',
   // face focus per photo (x% y%)
   'photo.duty_pos' => '28% 78%',
   'photo.off_pos'  => '50% 18%',
