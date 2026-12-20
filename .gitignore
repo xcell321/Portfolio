@@ -3,6 +3,11 @@ config/db.local.php
 
 # Local secrets (AI API key, etc.) — do not commit
 .env
+.env.*
+*.pem
+*.key
+*.log
+logs/
 
 # AI harness / local tooling — not part of the portfolio
 .clinerules
@@ -11,15 +16,13 @@ CLAUDE.md
 GEMINI.md
 harness.config.json
 memory/
-memory-backup/
 reviewer-harness/
 skills/
 
-# Internal folders — local only, not part of the portfolio
+# Internal docs and memory backups — keep local only
 docs/
-.playwright-cli/
-verify/
-tools/
+memory-backup/
+
 
 # harness scratch (measured dumps and screenshots)
 verify/out/
@@ -37,4 +40,5 @@ verify/out/
 /.cline/
 /.github/skills/
 /.qoder/
+/.playwright-cli/
 /.reviewer-harness/

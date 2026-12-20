@@ -9,9 +9,8 @@ $label = token('nav.certs');
     $title = (string)($c['title'] ?? '');
     $org   = (string)($c['org'] ?? '');
     $date  = (string)($c['date'] ?? '');
-    $url   = trim((string)($c['verify_url'] ?? '#'));
+    $url   = safe_url((string)($c['verify_url'] ?? ''));
     $img   = $c['image'] ?? null;
-    if ($url === '#') $url = '';
   ?>
     <article class="cert rv" data-rvd="<?= e(number_format(($i % 3) * 0.06, 2, '.', '')) ?>">
       <?php if ($img): ?>

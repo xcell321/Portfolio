@@ -91,15 +91,27 @@ $aiIcons = [
 <div id="pal"><div class="pal-ov" onclick="palClose()"></div><div class="pal-box" role="dialog" aria-modal="true" aria-label="Command menu"><div class="pal-search"><?=icon('search',16)?><input id="palInput" placeholder="Search sections, projects, actions…" role="combobox" aria-expanded="true" aria-controls="palList" autocomplete="off" oninput="palFilter(this.value)" onkeydown="palKey(event)"><kbd>ESC</kbd></div><div id="palList" role="listbox" data-lenis-prevent></div><div class="pal-foot"><span><kbd>↑↓</kbd> navigate</span><span><kbd>↵</kbd> select</span><span class="pal-tip">Tip: press / anywhere</span></div></div></div>
 <div id="palToast" role="status"></div>
 <div id="toast"></div>
+<?php
+$jsonFlags = JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+$servicesJson = json_encode(token('services', []), $jsonFlags);
+if (!is_string($servicesJson)) $servicesJson = '[]';
+?>
 <script>
-const services=<?=json_encode(token('services', []))?>;
+const services=<?=$servicesJson?>;
 const mq=document.getElementById('mq');
 if(mq)mq.innerHTML=(services.map(s=>`<li><span class="t">${s}</span><span class="sep">✦</span></li>`).join('')).repeat(4);
 </script>
 <?php
 $palProjects = [];
-foreach ($projects as $p) {
-  $palProjects[] = ['title'=>(string)($p['title'] ?? 'Project'),'year'=>(string)($p['year'] ?? ''),'tags'=>(string)($p['tags'] ?? '')];
+foreach (($projects ?? []) as $p) {
+  $palTitle = (string)($p['title'] ?? 'Project');
+  $palSlug = trim(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $palTitle)), '-');
+  $palProjects[] = [
+    'title' => $palTitle,
+    'year'  => (string)($p['year'] ?? ''),
+    'tags'  => (string)($p['tags'] ?? ''),
+    'case'  => 'case-study.php?p=' . rawurlencode($palSlug) . '&id=' . (int)($p['id'] ?? 0),
+  ];
 }
 $palData = [
   'home'     => (string)$home,
@@ -113,10 +125,22 @@ $palIcons = [];
 foreach (['hash','filetext','copy','send','volume','spark','award','palette','github','linkedin','facebook'] as $n) { $palIcons[$n] = icon($n,16); }
 $palIcons['corner'] = icon('corner',14);
 ?>
+<?php
+$palJson = json_encode($palData, $jsonFlags);
+if (!is_string($palJson)) $palJson = '{"home":"","email":"","nav":[],"projects":[],"socials":[],"secrets":[]}';
+$palIconsJson = json_encode($palIcons, $jsonFlags);
+if (!is_string($palIconsJson)) $palIconsJson = '{}';
+$aiOpen = json_encode($aiIcons['circle'], $jsonFlags);
+$aiSend = json_encode($aiIcons['send'], $jsonFlags);
+$aiClose = json_encode($aiIcons['close'], $jsonFlags);
+if (!is_string($aiOpen)) $aiOpen = '""';
+if (!is_string($aiSend)) $aiSend = '""';
+if (!is_string($aiClose)) $aiClose = '""';
+?>
 <script>
-window.PAL=<?=json_encode($palData, JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
-window.PAL_ICONS=<?=json_encode($palIcons, JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
-window.AI_ICONS={open:<?=json_encode($aiIcons['circle'])?>,send:<?=json_encode($aiIcons['send'])?>,close:<?=json_encode($aiIcons['close'])?>};
+window.PAL=<?=$palJson?>;
+window.PAL_ICONS=<?=$palIconsJson?>;
+window.AI_ICONS={open:<?=$aiOpen?>,send:<?=$aiSend?>,close:<?=$aiClose?>};
 </script>
 <script src="assets/js/vendor/lenis.min.js?v=20261019a"></script>
 <script src="assets/js/main.js?v=20261218a"></script>

@@ -31,6 +31,7 @@ let wasPinch = false;
 let pinchSince = 0;
 let scrollMode = false;
 let lastScrollY = 0;
+let detectFails = 0;
 
 function $(id) { return document.getElementById(id); }
 
@@ -131,6 +132,11 @@ async function startHand() {
     clearTimeout(tCam);
     if (my !== gen) { s.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); return; }
     stream = s;
+    s.getVideoTracks().forEach(t => t.addEventListener("ended", () => {
+      if (my !== gen) return;
+      stopHand(true);
+      setStatus("Camera disconnected — check your camera and retry.", true);
+    }));
     video.srcObject = s;
     await video.play();
     if (my !== gen) return;
@@ -145,6 +151,7 @@ async function startHand() {
     if (my !== gen) return;
     running = true;
     loading = false;
+    detectFails = 0;
     hideStatus();
     if (cursor) cursor.classList.add("show");
     sx = innerWidth / 2; sy = innerHeight / 2;
@@ -170,23 +177,26 @@ async function startHand() {
   }
 }
 
-function stopHand() {
+function stopHand(keepPanel) {
   gen++; // invalidate any in-flight startHand (camera/model downloads)
   running = false;
   loading = false;
+  detectFails = 0;
   cancelAnimationFrame(raf);
   if (stream) { stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); stream = null; }
   const video = $("handVideo");
   if (video) video.srcObject = null;
-  $("handPanel")?.classList.remove("show");
   $("handCursor")?.classList.remove("show", "pinch");
   if (hoverEl) { hoverEl.classList.remove("hand-hover"); hoverEl = null; }
   paintBtn(false);
-  hideStatus();
   clearCanvas();
   trail = [];
   wasPinch = false;
   scrollMode = false;
+  if (!keepPanel) {
+    $("handPanel")?.classList.remove("show");
+    hideStatus();
+  }
 }
 
 window.toggleHandTracking = function (ev) {
@@ -320,7 +330,16 @@ function loop() {
   let res = null;
   try {
     res = landmarker.detectForVideo(video, performance.now());
+    detectFails = 0;
   } catch (e) {
+    detectFails++;
+    if (detectFails >= 20) {
+      running = false;
+      cancelAnimationFrame(raf);
+      $("handCursor")?.classList.remove("show", "pinch");
+      clearCanvas();
+      setStatus("Hand tracking lost — check your camera and retry.", true);
+    }
     return;
   }
   const lms = res && res.landmarks && res.landmarks[0];
@@ -367,7 +386,7 @@ function loop() {
   wasPinch = pinch;
 }
 
-// NOTE: no visibilitychange / auto-stop — hand tracking keeps running
-// (face + camera) keeps running even when the user alt-tabs or switches tabs:
-// the rAF loop pauses in a hidden tab and resumes on return,
-// but the panel stays open and the camera stream is not stopped.
+// Hidden tabs must not keep the camera on: stop the stream and release the device.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (running || loading || stream)) stopHand();
+});

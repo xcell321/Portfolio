@@ -5,7 +5,7 @@
     <header class="privacy-head">
       <p class="case-kicker">Legal</p>
       <h1 class="case-title">Privacy Notice</h1>
-      <p class="privacy-updated">Last updated: December 19, 2026</p>
+      <p class="privacy-updated">Last updated: December 20, 2026</p>
     </header>
     <div class="privacy-body">
       <p>This website is my personal portfolio, run by Edsiel Ursal in Cebu City, Philippines. This notice explains what information I collect when you use it and what I do with it.</p>
@@ -49,7 +49,7 @@
       <section aria-labelledby="privacy-third-party">
         <h2 id="privacy-third-party">Third-party services</h2>
         <p>When hand tracking is enabled, MediaPipe files load from jsDelivr and Google storage, so those services can see the visitor's IP address. Webcam video is processed only in your browser; it is never uploaded to my server or sent to any third party.</p>
-        <p>When you use the AI chat, the messages you type are sent to Groq's API to generate replies. Please do not enter sensitive personal information in the chat. Chat messages are not stored or logged on my server; they are kept only in your browser tab until you reload or close it. Groq processes the messages under its own privacy policy.</p>
+        <p>When you use the AI chat, the messages you type are sent to Groq's API to generate replies, and to Google's Gemini API for portfolio-knowledge embeddings and when Gemini is the configured chat provider. Please do not enter sensitive personal information in the chat. Chat messages are not stored or logged on my server; they are kept only in your browser tab until you reload or close it. Groq and Google process the messages under their own privacy policies.</p>
       </section>
 
       <section aria-labelledby="privacy-rights">

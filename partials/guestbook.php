@@ -8,6 +8,13 @@ $maxNote    = (int)token('guest.max_note', 160);
 $maxName    = (int)token('guest.max_name', 24);
 $likeOn     = (string)token('like.on', 'You liked this');
 $likeOff    = (string)token('like.off', 'Like this portfolio');
+$gflash     = is_array($_SESSION['gbook_flash'] ?? null) ? $_SESSION['gbook_flash'] : null;
+unset($_SESSION['gbook_flash']);
+$gold       = is_array($_SESSION['gbook_old'] ?? null) ? $_SESSION['gbook_old'] : [];
+unset($_SESSION['gbook_old']);
+$oldName    = is_string($gold['gname'] ?? null) ? $gold['gname'] : '';
+$oldNote    = is_string($gold['gmsg'] ?? null) ? $gold['gmsg'] : '';
+$selColor   = is_string($gold['gcolor'] ?? null) && isset($papers[$gold['gcolor']]) ? $gold['gcolor'] : $firstKey;
 $noteRot    = static function ($id): string {
     $h = 0;
     foreach (str_split((string)$id) as $ch) $h = (31 * $h + ord($ch)) | 0;
@@ -29,25 +36,28 @@ $noteRot    = static function ($id): string {
   </div>
 
   <div class="gb-grid">
-    <form method="POST" class="gb-form" aria-label="Leave a note on the wall" style="--paper:<?=e($papers[$firstKey])?>">
+    <form method="POST" class="gb-form" aria-label="Leave a note on the wall" style="--paper:<?=e($papers[$selColor])?>">
       <?=csrf_field()?>
       <input type="hidden" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="gb-honey">
+      <?php if ($gflash && !empty($gflash['msg'])): ?>
+      <p class="gb-flash<?=($gflash['type'] ?? '') === 'ok' ? ' is-ok' : ''?>" role="status" aria-live="polite"><?=e((string)$gflash['msg'])?></p>
+      <?php endif; ?>
       <span class="gb-pin-ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span>
 
       <label for="gb-note" class="gb-note-label"><?=e(token('guest.form_head'))?></label>
-      <textarea id="gb-note" name="gmsg" rows="4" maxlength="<?=$maxNote?>" required placeholder="<?=e(token('guest.form_ph'))?>"></textarea>
+      <textarea id="gb-note" name="gmsg" rows="4" maxlength="<?=$maxNote?>" required placeholder="<?=e(token('guest.form_ph'))?>"><?=e($oldNote)?></textarea>
       <div class="gb-count">0/<?=$maxNote?></div>
 
       <div class="gb-row">
-        <input id="gb-name" class="gb-name" type="text" name="gname" maxlength="<?=$maxName?>" autocomplete="nickname" placeholder="<?=e(token('guest.form_name'))?>">
+        <input id="gb-name" class="gb-name" type="text" name="gname" maxlength="<?=$maxName?>" autocomplete="nickname" placeholder="<?=e(token('guest.form_name'))?>" value="<?=e($oldName)?>">
         <div class="note-papers" role="radiogroup" aria-label="<?=e(token('guest.form_color'))?>">
           <?php $first = true; foreach ($papers as $key => $hex): ?>
-            <button type="button" class="gb-chip" role="radio" aria-checked="<?=$first?'true':'false'?>" aria-label="<?=e($paperNames[$key] ?? $key)?>" data-color="<?=e($key)?>" data-bg="<?=e($hex)?>" style="--chip:<?=e($hex)?>"></button>
+            <button type="button" class="gb-chip" role="radio" aria-checked="<?=$key===$selColor?'true':'false'?>" aria-label="<?=e($paperNames[$key] ?? $key)?>" data-color="<?=e($key)?>" data-bg="<?=e($hex)?>" style="--chip:<?=e($hex)?>"></button>
           <?php $first = false; endforeach; ?>
         </div>
       </div>
 
-      <input type="hidden" name="gcolor" value="<?=e($firstKey)?>">
+      <input type="hidden" name="gcolor" value="<?=e($selColor)?>">
       <button type="submit" class="gb-pin" name="gbook" data-busy="<?=e(token('guest.form_pinning'))?>"><?=e(token('guest.form_btn'))?></button>
       <p class="gb-hint"><?=e(token('guest.hint'))?></p>
     </form>

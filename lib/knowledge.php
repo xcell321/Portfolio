@@ -11,13 +11,18 @@ const KNOWLEDGE_EMBED_DIM = 768;
 // Gemini embeddings place relevant paraphrases around 0.65-0.85 and unrelated text near 0.2-0.5.
 const KNOWLEDGE_MIN_SIMILARITY = 0.60;
 const KNOWLEDGE_TOP_K = 4;
+// Bounds for inline rebuilds triggered by a visitor chat request.
+const KNOWLEDGE_WEB_BUILD_DEADLINE = 15.0;
+const KNOWLEDGE_SEQUENTIAL_FALLBACK_MAX = 5;
+const KNOWLEDGE_INDEX_MAX_BYTES = 5242880;
+const KNOWLEDGE_INDEX_MAX_CHUNKS = 5000;
 
 function knowledge_slug(string $text): string {
   return trim(strtolower((string)preg_replace('/[^a-z0-9]+/i', '-', $text)), '-');
 }
 
 function knowledge_valid_vector($v): bool {
-  if (!is_array($v) || !$v) return false;
+  if (!is_array($v) || !$v || !array_is_list($v)) return false;
   foreach ($v as $n) {
     if (!is_numeric($n) || !is_finite((float)$n)) return false;
   }
@@ -25,15 +30,18 @@ function knowledge_valid_vector($v): bool {
 }
 
 function knowledge_placeholder_reason(array $row, string $urlKey): string {
-  $url = trim((string)($row[$urlKey] ?? ''));
-  if ($url === '') return $urlKey . ' is empty';
-  if ($url === '#') return $urlKey . ' is #';
+  $title = trim((string)($row['title'] ?? ''));
+  if (preg_match('/^(?:Project (?:Beta|Gamma|Delta)|Sample Certificate \d+)$/i', $title)) {
+    return 'starter placeholder title';
+  }
   $text = implode(' ', array_filter([
     (string)($row['title'] ?? ''),
     (string)($row['desc'] ?? ''),
     (string)($row['long_desc'] ?? ''),
   ]));
-  if (preg_match('/sample|placeholder|tell me what to add/i', $text)) return 'text matches placeholder pattern';
+  if (preg_match('/(?:^|\b)(?:sample project\.|tell me what to add here|every description is yours to edit|sample project for a client portfolio)/i', $text)) {
+    return 'starter placeholder text';
+  }
   return '';
 }
 
@@ -158,6 +166,12 @@ function knowledge_token_chunks(): array {
 function knowledge_collect(?PDO $pdo): array {
   $chunks = knowledge_token_chunks();
   $excluded = [];
+  $seenIds = [];
+  $uniqueId = static function (string $base) use (&$seenIds): string {
+    $n = ($seenIds[$base] ?? 0) + 1;
+    $seenIds[$base] = $n;
+    return $n === 1 ? $base : $base . ':' . $n;
+  };
 
   foreach (get_projects($pdo) as $p) {
     $title = trim((string)($p['title'] ?? ''));
@@ -180,7 +194,7 @@ function knowledge_collect(?PDO $pdo): array {
       if ($v !== '') $lines[] = $label . ': ' . $v;
     }
     $chunks[] = [
-      'id' => 'project:' . knowledge_slug($title),
+      'id' => $uniqueId('project:' . knowledge_slug($title)),
       'title' => 'Project: ' . $title,
       'text' => implode("\n", $lines),
     ];
@@ -223,7 +237,7 @@ function knowledge_collect(?PDO $pdo): array {
       if ($v !== '') $lines[] = $label . ': ' . $v;
     }
     $chunks[] = [
-      'id' => 'cert:' . knowledge_slug($title),
+      'id' => $uniqueId('cert:' . knowledge_slug($title)),
       'title' => 'Credential: ' . $title,
       'text' => implode("\n", $lines),
     ];
@@ -240,10 +254,10 @@ function knowledge_exclusions(?PDO $pdo): array {
   return knowledge_collect($pdo)['excluded'];
 }
 
-function knowledge_source_hash(array $chunks): string {
+function knowledge_source_hash(array $chunks, string $model = '', int $dim = KNOWLEDGE_EMBED_DIM): string {
   $texts = [];
   foreach ($chunks as $c) $texts[] = (string)($c['text'] ?? '');
-  return hash('sha256', implode("\n---\n", $texts));
+  return hash('sha256', $model . '|' . $dim . "\n" . implode("\n---\n", $texts));
 }
 
 function knowledge_embed_base(): string {
@@ -259,6 +273,7 @@ function knowledge_embed_key(): string {
 function knowledge_http_json(string $url, array $headers, $body = null, int $timeout = 8): array {
   if (!function_exists('curl_init')) return ['ok' => false, 'code' => 0, 'body' => ''];
   $ch = curl_init($url);
+  if ($ch === false) return ['ok' => false, 'code' => 0, 'body' => ''];
   $opts = [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => $timeout,
@@ -277,42 +292,73 @@ function knowledge_http_json(string $url, array $headers, $body = null, int $tim
   return ['ok' => is_string($res) && $code >= 200 && $code < 300, 'code' => $code, 'body' => is_string($res) ? $res : ''];
 }
 
+function knowledge_cache_put_atomic(string $file, array $data): bool {
+  $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+  if (!is_string($json)) return false;
+  try { $suffix = bin2hex(random_bytes(4)); } catch (Throwable $e) { $suffix = (string)mt_rand(); }
+  $tmp = $file . '.tmp.' . getmypid() . '.' . $suffix;
+  if (@file_put_contents($tmp, $json, LOCK_EX) !== strlen($json)) { @unlink($tmp); return false; }
+  if (@rename($tmp, $file)) return true;
+  @unlink($file);
+  if (@rename($tmp, $file)) return true;
+  @unlink($tmp);
+  return false;
+}
+
 function knowledge_embed_model(string $key): string {
   $forced = trim((string)env_get('GEMINI_EMBED_MODEL', ''));
   if ($forced !== '' && strtolower($forced) !== 'auto') {
     return (string)preg_replace('#^models/#', '', $forced);
   }
-  $cache = sys_get_temp_dir() . '/portfolio_ai_embed_model.json';
-  if (is_file($cache)) {
+  $cache = portfolio_cache_file('ai_embed_model.json');
+  $readCache = static function () use ($cache): string {
+    if ($cache === null || !is_file($cache)) return '';
     $j = json_decode((string)@file_get_contents($cache), true);
-    if (is_array($j) && !empty($j['model']) && (time() - (int)($j['ts'] ?? 0)) < 86400) {
-      return (string)$j['model'];
+    if (is_array($j) && !empty($j['model']) && is_string($j['model'])) {
+      $ts = (int)($j['ts'] ?? 0);
+      $ttl = !empty($j['negative']) ? 300 : 86400;
+      if ($ts > 0 && $ts <= time() && (time() - $ts) < $ttl) return (string)$j['model'];
     }
-  }
+    return '';
+  };
+  $cached = $readCache();
+  if ($cached !== '') return $cached;
 
-  $best = '';
-  $bestScore = null;
-  $r = knowledge_http_json(knowledge_embed_base() . '/models?pageSize=200', ['x-goog-api-key: ' . $key], null, 10);
-  if ($r['ok']) {
-    $j = json_decode($r['body'], true);
-    foreach ((array)($j['models'] ?? []) as $m) {
-      $id = (string)preg_replace('#^models/#', '', (string)($m['name'] ?? ''));
-      $methods = (array)($m['supportedGenerationMethods'] ?? []);
-      if (!in_array('embedContent', $methods, true) && !in_array('batchEmbedContents', $methods, true)) continue;
-      if (!preg_match('/embedding/i', $id)) continue;
-      $score = 0;
-      if (str_starts_with($id, 'gemini-embedding')) $score += 1000;
-      if ($id === 'gemini-embedding-001') $score += 200;
-      if ($id === 'text-embedding-004') $score += 100;
-      if (preg_match('/preview|exp/i', $id)) $score -= 50;
-      if ($best === '' || $score > $bestScore) { $best = $id; $bestScore = $score; }
+  $lockFile = portfolio_cache_file('ai_embed_model.lock');
+  $lock = $lockFile !== null ? @fopen($lockFile, 'c') : null;
+  if ($lock && !@flock($lock, LOCK_EX)) { fclose($lock); $lock = null; }
+  try {
+    $cached = $readCache();
+    if ($cached !== '') return $cached;
+
+    $best = '';
+    $bestScore = null;
+    $listed = false;
+    $r = knowledge_http_json(knowledge_embed_base() . '/models?pageSize=200', ['x-goog-api-key: ' . $key], null, 10);
+    if ($r['ok']) {
+      $j = json_decode($r['body'], true);
+      if (is_array($j)) $listed = true;
+      foreach ((array)($j['models'] ?? []) as $m) {
+        $id = (string)preg_replace('#^models/#', '', (string)($m['name'] ?? ''));
+        $methods = (array)($m['supportedGenerationMethods'] ?? []);
+        if (!in_array('embedContent', $methods, true) && !in_array('batchEmbedContents', $methods, true)) continue;
+        if (!preg_match('/embedding/i', $id)) continue;
+        $score = 0;
+        if (str_starts_with($id, 'gemini-embedding')) $score += 1000;
+        if ($id === 'gemini-embedding-001') $score += 200;
+        if ($id === 'text-embedding-004') $score += 100;
+        if (preg_match('/preview|exp/i', $id)) $score -= 50;
+        if ($best === '' || $score > $bestScore) { $best = $id; $bestScore = $score; }
+      }
     }
+    if ($best === '') $best = 'gemini-embedding-001';
+    if ($cache !== null) {
+      knowledge_cache_put_atomic($cache, ['model' => $best, 'ts' => time(), 'negative' => !$listed]);
+    }
+    return $best;
+  } finally {
+    if ($lock) { @flock($lock, LOCK_UN); fclose($lock); }
   }
-  if ($best === '') $best = 'gemini-embedding-001';
-  if ($best !== 'gemini-embedding-001') {
-    @file_put_contents($cache, json_encode(['model' => $best, 'ts' => time()]));
-  }
-  return $best;
 }
 
 function knowledge_embed_request(string $text, string $taskType, string $model): array {
@@ -333,34 +379,59 @@ function knowledge_embed_single(string $text, string $taskType, string $model, s
   return knowledge_valid_vector($v) ? array_map('floatval', array_values($v)) : null;
 }
 
-function knowledge_embed_documents(array $texts, string $key, ?string $model = null): array {
+function knowledge_embed_documents(array $texts, string $key, ?string $model = null, ?float $deadline = null): array {
   $texts = array_values(array_map('strval', $texts));
   if (!$texts || $key === '') return [];
   if ($model === null || $model === '') $model = knowledge_embed_model($key);
   if ($model === '') return [];
   $out = [];
+  $sequentialLeft = KNOWLEDGE_SEQUENTIAL_FALLBACK_MAX;
+  $offset = 0;
   foreach (array_chunk($texts, 100) as $batch) {
+    $count = count($batch);
+    if ($deadline !== null && microtime(true) >= $deadline) return $out;
     $requests = [];
     foreach ($batch as $t) $requests[] = knowledge_embed_request($t, 'RETRIEVAL_DOCUMENT', $model);
     $url = knowledge_embed_base() . '/models/' . rawurlencode($model) . ':batchEmbedContents';
-    $r = knowledge_http_json($url, ['x-goog-api-key: ' . $key], ['requests' => $requests], 30);
+    $timeout = 30;
+    if ($deadline !== null) $timeout = max(1, (int)ceil(min(30.0, $deadline - microtime(true))));
+    $r = knowledge_http_json($url, ['x-goog-api-key: ' . $key], ['requests' => $requests], $timeout);
     if ($r['ok']) {
       $j = json_decode($r['body'], true);
       $embs = is_array($j['embeddings'] ?? null) ? $j['embeddings'] : [];
-      if (count($embs) !== count($batch)) return [];
-      foreach ($embs as $e) {
-        $v = $e['values'] ?? null;
-        if (!knowledge_valid_vector($v)) return [];
-        $out[] = array_map('floatval', array_values($v));
+      if (count($embs) === $count) {
+        $valid = true;
+        $vectors = [];
+        foreach ($embs as $e) {
+          $v = $e['values'] ?? null;
+          if (!knowledge_valid_vector($v)) { $valid = false; break; }
+          $vectors[] = array_map('floatval', array_values($v));
+        }
+        if ($valid) {
+          foreach ($vectors as $k => $v) $out[$offset + $k] = $v;
+          $offset += $count;
+          continue;
+        }
       }
-      continue;
+      // Wrong count or invalid vectors: fall through to bounded sequential fallback.
+    } elseif (in_array((int)$r['code'], [401, 403, 429], true)) {
+      // Quota/auth failure: stop instead of hammering sequential quota or writing a partial index.
+      return [];
     }
-    // Batch unsupported/failed: fall back to short sequential calls.
-    foreach ($batch as $t) {
-      $v = knowledge_embed_single($t, 'RETRIEVAL_DOCUMENT', $model, $key, 15);
-      if ($v === null) return [];
-      $out[] = $v;
+    // Batch unsupported/failed: fall back to a bounded number of sequential calls.
+    foreach ($batch as $k => $t) {
+      if ($sequentialLeft <= 0) return $out;
+      $singleTimeout = 15;
+      if ($deadline !== null) {
+        $remaining = $deadline - microtime(true);
+        if ($remaining <= 0) return $out;
+        $singleTimeout = max(1, (int)ceil(min(15.0, $remaining)));
+      }
+      $sequentialLeft--;
+      $v = knowledge_embed_single($t, 'RETRIEVAL_DOCUMENT', $model, $key, $singleTimeout);
+      if ($v !== null) $out[$offset + $k] = $v;
     }
+    $offset += $count;
   }
   return $out;
 }
@@ -382,6 +453,8 @@ function knowledge_data_dir(): string {
 function knowledge_index_read(): ?array {
   $path = knowledge_index_path();
   if (!is_file($path)) return null;
+  $size = @filesize($path);
+  if (!is_int($size) || $size <= 0 || $size > KNOWLEDGE_INDEX_MAX_BYTES) return null;
   $raw = @file_get_contents($path);
   if (!is_string($raw) || $raw === '') return null;
   $j = json_decode($raw, true);
@@ -389,34 +462,68 @@ function knowledge_index_read(): ?array {
 }
 
 function knowledge_index_valid(array $j): bool {
-  if (empty($j['chunks']) || !is_array($j['chunks'])) return false;
-  if (!isset($j['source_hash'], $j['embedding_model'])) return false;
+  if (empty($j['chunks']) || !is_array($j['chunks']) || count($j['chunks']) > KNOWLEDGE_INDEX_MAX_CHUNKS) return false;
+  if (!isset($j['source_hash'], $j['embedding_model'], $j['embedding_dim'])) return false;
   if (!is_string($j['source_hash']) || trim($j['source_hash']) === '') return false;
   if (!is_string($j['embedding_model']) || trim($j['embedding_model']) === '') return false;
+  if (!is_int($j['embedding_dim']) && !(is_string($j['embedding_dim']) && ctype_digit($j['embedding_dim']))) return false;
+  $dim = (int)$j['embedding_dim'];
+  if ($dim !== KNOWLEDGE_EMBED_DIM) return false;
+  $ids = [];
   foreach ($j['chunks'] as $c) {
     if (!is_array($c) || !isset($c['id'], $c['title'], $c['text'])) return false;
     if (!is_string($c['id']) || !is_string($c['title']) || !is_string($c['text'])) return false;
+    if ($c['id'] === '' || strlen($c['id']) > 200 || strlen($c['title']) > 500 || strlen($c['text']) > 20000) return false;
+    if (isset($ids[$c['id']])) return false;
+    $ids[$c['id']] = true;
     if (!knowledge_valid_vector($c['vector'] ?? null)) return false;
+    if (count($c['vector']) !== $dim) return false;
   }
   return true;
 }
 
 function knowledge_index_write(array $payload): bool {
+  if (!knowledge_index_valid($payload)) return false;
   $dir = knowledge_data_dir();
   if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return false;
   if (!is_writable($dir)) return false;
   $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
   if (!is_string($json)) return false;
   $path = knowledge_index_path();
-  $tmp = $dir . '/.knowledge_index.' . getmypid() . '.tmp';
-  if (@file_put_contents($tmp, $json, LOCK_EX) === false) return false;
+  try { $suffix = bin2hex(random_bytes(4)); } catch (Throwable $e) { $suffix = (string)mt_rand(); }
+  $tmp = $dir . '/.knowledge_index.' . getmypid() . '.' . $suffix . '.tmp';
+  $written = @file_put_contents($tmp, $json, LOCK_EX);
+  if (!is_int($written) || $written !== strlen($json)) { @unlink($tmp); return false; }
   if (@rename($tmp, $path)) return true;
-  $ok = @file_put_contents($path, $json, LOCK_EX) !== false;
   @unlink($tmp);
-  return $ok;
+  return false;
 }
 
-function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null): ?array {
+function knowledge_index_assemble(array $chunks, array $vectors, string $model): ?array {
+  if (!$chunks || $model === '') return null;
+  $out = [];
+  foreach ($chunks as $i => $c) {
+    $v = $vectors[$i] ?? null;
+    if (!knowledge_valid_vector($v)) return null;
+    $out[] = [
+      'id' => (string)$c['id'],
+      'title' => (string)$c['title'],
+      'text' => (string)$c['text'],
+      'vector' => array_values(array_map('floatval', $v)),
+    ];
+  }
+  if (count($out) !== count($chunks)) return null;
+  return [
+    'version' => 1,
+    'embedding_model' => $model,
+    'embedding_dim' => KNOWLEDGE_EMBED_DIM,
+    'source_hash' => knowledge_source_hash($chunks, $model, KNOWLEDGE_EMBED_DIM),
+    'built_at' => gmdate('c'),
+    'chunks' => $out,
+  ];
+}
+
+function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null, ?float $deadline = null): ?array {
   if ($key === '') return null;
   if ($chunks === null) $chunks = knowledge_chunks($pdo);
   if (!$chunks) return null;
@@ -424,58 +531,127 @@ function knowledge_index_build(?PDO $pdo, string $key, ?array $chunks = null): ?
   if ($model === '') return null;
   $texts = [];
   foreach ($chunks as $c) $texts[] = trim((string)$c['title'] . "\n" . (string)$c['text']);
-  $vectors = knowledge_embed_documents($texts, $key, $model);
-  if (count($vectors) !== count($chunks)) return null;
-  $out = [];
-  foreach ($chunks as $i => $c) {
-    if (!knowledge_valid_vector($vectors[$i] ?? null)) return null;
-    $out[] = [
-      'id' => (string)$c['id'],
-      'title' => (string)$c['title'],
-      'text' => (string)$c['text'],
-      'vector' => array_values(array_map('floatval', $vectors[$i])),
-    ];
-  }
-  return [
-    'version' => 1,
-    'embedding_model' => $model,
-    'source_hash' => knowledge_source_hash($chunks),
-    'built_at' => gmdate('c'),
-    'chunks' => $out,
-  ];
+  $vectors = knowledge_embed_documents($texts, $key, $model, $deadline);
+  if (!$vectors) return null;
+  return knowledge_index_assemble($chunks, $vectors, $model);
 }
 
-function knowledge_index_current(?PDO $pdo, string $key): ?array {
+/** True when the DB connection is alive and the content tables can be read. */
+function knowledge_db_ready(PDO $pdo): bool {
+  try {
+    foreach (['projects', 'timeline', 'certificates'] as $table) {
+      $pdo->query("SELECT 1 FROM `{$table}` LIMIT 1")->fetchColumn();
+    }
+    return true;
+  } catch (Throwable $ex) {
+    return false;
+  }
+}
+
+/** True when every content table exists and holds at least one row. */
+function knowledge_db_has_content(PDO $pdo): bool {
+  try {
+    foreach (['projects', 'timeline', 'certificates'] as $table) {
+      $row = $pdo->query("SELECT 1 FROM `{$table}` LIMIT 1")->fetchColumn();
+      if ($row === false) return false;
+    }
+    return true;
+  } catch (Throwable $ex) {
+    return false;
+  }
+}
+
+/**
+ * Return the current index. Rebuilding costs embedding quota, so only callers that
+ * explicitly opt in ($allowRebuild) may trigger a web rebuild; unauthenticated chat
+ * must use the committed index (CLI rebuilds it via tools/build_knowledge_index.php).
+ */
+function knowledge_index_current(?PDO $pdo, string $key, bool $force = false, bool $allowRebuild = false): ?array {
   $existing = knowledge_index_read();
-  if (!is_array($existing)) return null;
-  $chunks = knowledge_chunks($pdo);
-  $existingValid = knowledge_index_valid($existing);
-  $hash = knowledge_source_hash($chunks);
-  if ($existingValid && ($existing['source_hash'] ?? '') === $hash) return $existing;
-  if ($key === '' || !$chunks) return $existingValid ? $existing : null;
+  $existingValid = is_array($existing) && knowledge_index_valid($existing);
+  // A DB outage must never rebuild the committed index from fallback content.
+  if (!$pdo) {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
+  // Empty-but-existing tables would replace real chunks with fallback content.
+  if (!$force) {
+    if (!knowledge_db_has_content($pdo)) {
+      if ($existingValid) { $existing['stale'] = true; return $existing; }
+      return null;
+    }
+  } elseif (!knowledge_db_ready($pdo)) {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
+  try { $chunks = knowledge_chunks($pdo); } catch (Throwable $ex) { $chunks = []; }
+  if (!$chunks) {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
+
+  if (!$allowRebuild) {
+    if (!$existingValid) return null;
+    $existingHash = knowledge_source_hash($chunks, (string)$existing['embedding_model'], KNOWLEDGE_EMBED_DIM);
+    if (!hash_equals((string)$existing['source_hash'], $existingHash)) {
+      $existing['stale'] = true;
+    }
+    return $existing;
+  }
+
+  $model = $key !== '' ? knowledge_embed_model($key) : '';
+  if ($model === '' && $existingValid) $model = (string)$existing['embedding_model'];
+  $hash = knowledge_source_hash($chunks, $model, KNOWLEDGE_EMBED_DIM);
+  if ($existingValid && hash_equals((string)$existing['embedding_model'], $model)
+      && hash_equals((string)$existing['source_hash'], $hash)) return $existing;
+  if ($key === '') {
+    if ($existingValid) { $existing['stale'] = true; return $existing; }
+    return null;
+  }
 
   $dir = knowledge_data_dir();
   if (!is_dir($dir)) @mkdir($dir, 0775, true);
   if (!is_dir($dir) || !is_writable($dir)) return $existingValid ? $existing : null;
 
-  $cool = sys_get_temp_dir() . '/portfolio_knowledge_refresh_' . substr(md5(__DIR__), 0, 8) . '.json';
-  if (is_file($cool)) {
-    $c = json_decode((string)@file_get_contents($cool), true);
-    if (is_array($c) && ($c['hash'] ?? '') === $hash && (int)($c['until'] ?? 0) > time()) {
-      return $existingValid ? $existing : null;
+  $lockFile = portfolio_cache_file('knowledge_refresh.lock');
+  if ($lockFile === null) return $existingValid ? $existing : null;
+  $lock = @fopen($lockFile, 'c');
+  if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
+    if ($lock) fclose($lock);
+    return $existingValid ? $existing : null;
+  }
+
+  try {
+    // Another request may have rebuilt or self-healed the index while we waited.
+    $current = knowledge_index_read();
+    $currentValid = is_array($current) && knowledge_index_valid($current);
+    if ($currentValid && hash_equals((string)$current['embedding_model'], $model)
+        && hash_equals((string)$current['source_hash'], $hash)) return $current;
+
+    $cool = portfolio_cache_file('knowledge_refresh_' . substr(md5(__DIR__), 0, 8) . '.json');
+    if ($cool !== null && is_file($cool)) {
+      $c = json_decode((string)@file_get_contents($cool), true);
+      if (is_array($c) && ($c['hash'] ?? '') === $hash && (int)($c['until'] ?? 0) > time()) {
+        return $currentValid ? $current : null;
+      }
     }
+    $deadline = microtime(true) + (PHP_SAPI === 'cli' ? 120.0 : KNOWLEDGE_WEB_BUILD_DEADLINE);
+    $built = knowledge_index_build($pdo, $key, $chunks, $deadline);
+    if (is_array($built) && knowledge_index_write($built)) {
+      if ($cool !== null) @unlink($cool);
+      return $built;
+    }
+    if ($cool !== null) @file_put_contents($cool, json_encode(['hash' => $hash, 'until' => time() + 300]), LOCK_EX);
+    return $currentValid ? $current : null;
+  } finally {
+    @flock($lock, LOCK_UN);
+    fclose($lock);
   }
-  $built = knowledge_index_build($pdo, $key, $chunks);
-  if (is_array($built) && knowledge_index_write($built)) {
-    @unlink($cool);
-    return $built;
-  }
-  @file_put_contents($cool, json_encode(['hash' => $hash, 'until' => time() + 300]), LOCK_EX);
-  return $existingValid ? $existing : null;
 }
 
 function knowledge_cosine(array $a, array $b): float {
   if (!$a || count($a) !== count($b)) return 0.0;
+  $a = array_values($a); $b = array_values($b);
   $dot = 0.0; $na = 0.0; $nb = 0.0;
   for ($i = 0, $n = count($a); $i < $n; $i++) {
     $x = (float)$a[$i]; $y = (float)$b[$i];
@@ -486,11 +662,12 @@ function knowledge_cosine(array $a, array $b): float {
   return is_finite($sim) ? $sim : 0.0;
 }
 
-function knowledge_select_chunks(array $chunks, array $queryVector, int $top = KNOWLEDGE_TOP_K, float $min = KNOWLEDGE_MIN_SIMILARITY): array {
+function knowledge_select_chunks(array $chunks, array $queryVector, int $top = KNOWLEDGE_TOP_K, float $min = KNOWLEDGE_MIN_SIMILARITY, bool $vectorsValidated = false): array {
   if (!knowledge_valid_vector($queryVector)) return [];
   $scored = [];
   foreach ($chunks as $idx => $c) {
-    if (!is_array($c) || !knowledge_valid_vector($c['vector'] ?? null)) continue;
+    if (!is_array($c)) continue;
+    if (!$vectorsValidated && !knowledge_valid_vector($c['vector'] ?? null)) continue;
     $sim = knowledge_cosine($c['vector'], $queryVector);
     if ($sim < $min) continue;
     $scored[] = [$sim, $idx, $c];

@@ -5,6 +5,9 @@
 // Priority: env vars > db.local.php. Without config, $pdo is null and
 // the site falls back gracefully (fallback content, no crash).
 
+require_once __DIR__ . '/env.php';
+env_load();
+
 function db_connect(): ?PDO {
   static $pdo = null;
   static $done = false;
@@ -31,6 +34,11 @@ function db_connect(): ?PDO {
       PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
       PDO::ATTR_TIMEOUT => 5 // bail out if the DB host hangs instead of stalling the page
     ]);
+    try {
+      $pdo->exec('SET SESSION max_execution_time = 5000');
+    } catch (Throwable $ex) {
+      try { $pdo->exec('SET SESSION max_statement_time = 5'); } catch (Throwable $ex2) {}
+    }
   } catch (Exception $ex) {
     $pdo = null; // graceful: the site still works via fallback data
   }

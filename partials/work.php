@@ -1,12 +1,22 @@
 <?php
 // Projects — sticky scrollytelling layout (ported from the "Selected work" design).
-$slug   = function (string $t): string { return trim(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $t)), '-'); };
-$domain = (string)token('work.preview_domain', 'example.com');
-// Address chip shows the real live URL; sample rows without one keep the mock domain.
-$preview_url = function (array $p) use ($slug, $domain): string {
+$slug = function (string $t): string { return trim(strtolower(preg_replace('/[^a-z0-9]+/i', '-', $t)), '-'); };
+// Address chip shows the real live URL; rows without one show no fabricated domain.
+$preview_url = function (array $p): string {
   $u = trim((string)($p['live_url'] ?? ''));
   if (preg_match('#^https?://#i', $u)) return rtrim(preg_replace('#^https?://#i', '', $u), '/');
-  return $slug((string)($p['title'] ?? '')) . '.' . $domain;
+  return '';
+};
+
+// Only real images under assets/img/ may be rendered from DB rows.
+$safeImg = function (string $rel): string {
+    $rel = ltrim(str_replace('\\', '/', trim($rel)), '/');
+    if ($rel === '' || str_contains($rel, '..') || !preg_match('#^assets/img/[A-Za-z0-9._/-]+$#', $rel)) return '';
+    $root = realpath(__DIR__ . '/..');
+    $abs  = realpath(__DIR__ . '/../' . $rel);
+    if ($root === false || $abs === false) return '';
+    if (!str_starts_with($abs, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) return '';
+    return is_file($abs) ? $rel : '';
 };
 
 // Walkthrough pan: --pan is a % of the image height, duration follows its rendered height.
@@ -15,7 +25,7 @@ $pan = function (string $rel): array {
     if ($rel === '' || !is_file($abs)) return ['', ''];
     $sz = @getimagesize($abs);
     if (!$sz || empty($sz[0]) || empty($sz[1])) return ['', ''];
-    $p = -(1 - 0.625 * $sz[0] / $sz[1]) * 100;
+    $p = -max(0.0, 1 - 0.625 * $sz[0] / $sz[1]) * 100;
     $d = min(34, max(10, (720 * $sz[1] / $sz[0]) / 173));
     return [round($p, 3) . '%', round($d, 2) . 's'];
 };
@@ -59,10 +69,10 @@ $mock = function (array $p, string $ic, int $dur): string {
         $ic   = $p['icon'] ?? icon_for_emoji($p['emoji'] ?? null);
         $num  = $p['num'] ?? sprintf('%02d', $i + 1);
         $sl   = $slug((string)$p['title']);
-        $img  = trim((string)($p['image'] ?? ''));
-        $has  = $img !== '' && is_file(__DIR__ . '/../' . $img);
-        $mob  = trim((string)($p['image_mobile'] ?? ''));
-        $hm   = $mob !== '' && is_file(__DIR__ . '/../' . $mob);
+        $img  = $safeImg((string)($p['image'] ?? ''));
+        $has  = $img !== '';
+        $mob  = $safeImg((string)($p['image_mobile'] ?? ''));
+        $hm   = $mob !== '';
         $dur  = 12 + $i * 3; ?>
       <article class="work-item<?=$i === 0 ? ' on' : ''?>" id="project-<?=e($sl)?>" data-index="<?=$i?>">
 
@@ -91,8 +101,10 @@ $mock = function (array $p, string $ic, int $dur): string {
           <?php foreach (explode(',', $p['tags'] ?? '') as $tg): if (trim($tg)): ?><li class="tag"><?=e(trim($tg))?></li><?php endif; endforeach; ?>
         </ul>
         <div class="work-actions">
-          <a class="btn" href="case-study.php?p=<?=e($sl)?>"><?=e(token('work.case_btn'))?> <?=icon('arrow_right', 16)?></a>
-          <a class="btn ghost" <?=ext($p['live_url'] ?: '#')?>><?=e(token('work.live_btn'))?> <?=icon('arrow', 16)?></a>
+          <a class="btn" href="case-study.php?p=<?=e($sl)?>&amp;id=<?=(int)($p['id'] ?? 0)?>"><?=e(token('work.case_btn'))?> <?=icon('arrow_right', 16)?></a>
+          <?php $live = trim((string)($p['live_url'] ?? '')); if (preg_match('#^https?://#i', $live)): ?>
+          <a class="btn ghost" <?=ext($live)?>><?=e(token('work.live_btn'))?> <?=icon('arrow', 16)?></a>
+          <?php endif; ?>
         </div>
       </article>
       <?php endforeach; ?>
@@ -110,8 +122,8 @@ $mock = function (array $p, string $ic, int $dur): string {
               <div class="screen">
                 <?php foreach ($projects as $i => $p):
                   $ic  = $p['icon'] ?? icon_for_emoji($p['emoji'] ?? null);
-                  $img = trim((string)($p['image'] ?? ''));
-                  $has = $img !== '' && is_file(__DIR__ . '/../' . $img);
+                  $img = $safeImg((string)($p['image'] ?? ''));
+                  $has = $img !== '';
                   [$panVal, $panDur] = $has ? $pan($img) : ['', '']; ?>
                 <div class="shot<?=$i === 0 ? ' on' : ''?><?=$has ? ' shot--img' : ''?>" data-index="<?=$i?>" data-domain="<?=e($preview_url($p))?>">
                   <?php if ($has): ?>
@@ -124,8 +136,8 @@ $mock = function (array $p, string $ic, int $dur): string {
             <div class="phone">
               <?php foreach ($projects as $i => $p):
                 $ic  = $p['icon'] ?? icon_for_emoji($p['emoji'] ?? null);
-                $mob = trim((string)($p['image_mobile'] ?? ''));
-                $hm  = $mob !== '' && is_file(__DIR__ . '/../' . $mob); ?>
+                $mob = $safeImg((string)($p['image_mobile'] ?? ''));
+                $hm  = $mob !== ''; ?>
               <div class="phone-shot<?=$i === 0 ? ' on' : ''?>" data-index="<?=$i?>">
                 <?php if ($hm): ?><img class="phone-img" src="<?=e($mob)?>" alt="<?=e($p['title'])?> — mobile screenshot" loading="lazy" decoding="async"><?php else: ?><?=icon($ic, 40)?><?php endif; ?>
               </div>

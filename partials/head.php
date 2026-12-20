@@ -18,7 +18,7 @@ $show_header = $show_header ?? true;
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-latin.woff2">
 <link rel="stylesheet" href="assets/css/fonts.css?v=20261018a">
 <link rel="stylesheet" href="assets/css/style.css?v=20261218d">
-<script>try{var _a=(localStorage.getItem('acc')||'#d4fd73').toLowerCase();var _ok=['#d4fd73','#6ee7b7','#7dd3fc','#c4b5fd','#f9a8d4','#cf8a4b','#3b6fe0'].indexOf(_a)>-1;document.documentElement.style.setProperty('--acc',_ok?_a:'#d4fd73');if(!_ok){try{localStorage.setItem('acc','#d4fd73')}catch(_e){}}}catch(e){}</script>
+<script>try{var _a=(localStorage.getItem('acc')||'#d4fd73').toLowerCase();var _ok=['#d4fd73','#6ee7b7','#7dd3fc','#c4b5fd','#f9a8d4','#fdba74','#fde047'].indexOf(_a)>-1;document.documentElement.style.setProperty('--acc',_ok?_a:'#d4fd73');if(!_ok){try{localStorage.setItem('acc','#d4fd73')}catch(_e){}}}catch(e){}</script>
 <script>/* one device-capability read, before first paint so the orb/blur gating costs no frame.
    lowEnd = skip smooth scroll and heavy decoration; veryLowEnd = additionally thin the dot field. */
 try{var _c=navigator.connection||{},_h=navigator.hardwareConcurrency||0,_m=navigator.deviceMemory||0;

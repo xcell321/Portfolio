@@ -3,12 +3,22 @@
 
 /** Escape output. */
 function e($v): string {
-  return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+  return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /** External link attrs — always open in a new tab. */
 function ext(string $url): string {
   return 'href="' . e($url) . '" target="_blank" rel="noopener"';
+}
+
+/** Return only an absolute http(s) URL; blank for '#', relative paths and unsafe schemes. */
+function safe_url(string $url): string {
+  $url = trim($url);
+  if ($url === '' || $url === '#' || preg_match('/[\x00-\x1F\x7F]/', $url)) return '';
+  $parts = parse_url($url);
+  if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) return '';
+  $scheme = strtolower((string)$parts['scheme']);
+  return ($scheme === 'http' || $scheme === 'https') ? $url : '';
 }
 
 /**
